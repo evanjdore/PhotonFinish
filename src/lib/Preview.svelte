@@ -14,7 +14,12 @@
 <style>
   .preview {
     display: grid;
+    /* One cell exactly the size of the frame, so a wide picture cannot push it wider. */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
+    /* A little bare material around the edge, as there would be on the real piece. */
+    padding: 4%;
+    box-sizing: border-box;
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -23,8 +28,11 @@
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
   }
   img {
-    max-width: 100%;
-    max-height: 100%;
+    /* Fill the frame and let the picture shrink to fit inside it, whatever its shape. */
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
     object-fit: contain;
     /* White lets the material show through; black stays dark, like a burn. */
     mix-blend-mode: multiply;

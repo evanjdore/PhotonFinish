@@ -173,7 +173,7 @@ fn blurred(width: usize, height: usize, values: &[f32], sigma: f64) -> Vec<f32> 
 
 /// Add the points of a cubic Bézier curve (all but its start) to `out`, splitting it
 /// in half until each piece is within `flatness` of a straight line.
-fn flatten(p0: [f64; 2], p1: [f64; 2], p2: [f64; 2], p3: [f64; 2], flatness: f64, out: &mut Vec<[f64; 2]>) {
+pub(crate) fn flatten(p0: [f64; 2], p1: [f64; 2], p2: [f64; 2], p3: [f64; 2], flatness: f64, out: &mut Vec<[f64; 2]>) {
     fn split(p0: [f64; 2], p1: [f64; 2], p2: [f64; 2], p3: [f64; 2], flatness: f64, depth: u32, out: &mut Vec<[f64; 2]>) {
         // How far the control points sit from the straight line between the ends.
         let (dx, dy) = (p3[0] - p0[0], p3[1] - p0[1]);

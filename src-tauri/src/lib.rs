@@ -27,6 +27,8 @@ use tauri::{AppHandle, Emitter, State};
 /// The Comgo Z1's working area is 400 mm square (manual, "Parameters").
 const BED_MM: f64 = 400.0;
 const SMALLEST_MM: f64 = 10.0;
+/// In a design that is filled in, anything at least this bright counts as bare paper.
+const DESIGN_PAPER: f32 = 0.85;
 /// How many times faster than a real engraver practice mode runs.
 const PRACTICE_SPEEDUP: f64 = 20.0;
 /// Speed of arrow-button moves, mm/min.
@@ -36,6 +38,8 @@ const JOG_SPEED: f64 = 3000.0;
 struct App {
     link: Mutex<Option<Controller>>,
     picture: Mutex<Option<Picture>>,
+    /// A ready-made design, when that is what was opened instead of a picture.
+    design: Mutex<Option<std::sync::Arc<art::design::Design>>>,
     /// The picture in colour at the drawing network's size, for the Sketch style.
     colours: Mutex<Option<image::RgbImage>>,
     /// The pencil drawing of the picture, once it has been made.
@@ -121,15 +125,38 @@ fn startup_picture() -> Option<String> {
 struct PictureInfo {
     /// Height divided by width.
     aspect: f64,
+    /// A ready-made design rather than a photograph.
+    design: bool,
+    /// A design that can only be engraved by following its lines.
+    lines_only: bool,
 }
 
 #[tauri::command(async)]
 fn load_picture(state: State<App>, path: String) -> Reply<PictureInfo> {
+    let path = std::path::Path::new(&path);
+    if art::design::is_design(path) {
+        let design = art::design::open(path)?;
+        let info = PictureInfo {
+            aspect: design.aspect(),
+            design: true,
+            lines_only: design.lines_only(),
+        };
+        *state.design.lock().unwrap() = Some(std::sync::Arc::new(design));
+        *state.picture.lock().unwrap() = None;
+        *state.colours.lock().unwrap() = None;
+        *state.sketch.lock().unwrap() = None;
+        *state.program.lock().unwrap() = None;
+        return Ok(info);
+    }
+    let path = path.to_string_lossy().into_owned();
     let image = art::picture::open(std::path::Path::new(&path))?;
     let picture = art::picture::from_image(&image);
     let info = PictureInfo {
         aspect: picture.aspect(),
+        design: false,
+        lines_only: false,
     };
+    *state.design.lock().unwrap() = None;
     *state.picture.lock().unwrap() = Some(picture);
     *state.colours.lock().unwrap() = Some(art::sketch::colours(&image));
     *state.sketch.lock().unwrap() = None;
@@ -196,11 +223,33 @@ fn prepare(
     module: Module,
     darkness: i32,
 ) -> Reply<Prepared> {
+    // A design is drawn fresh at the size asked for; a picture is scaled to it.
+    let design = state.design.lock().unwrap().clone();
+    if let Some(design) = &design {
+        if style == Style::Sketch {
+            return Err("Sketch is for photographs.".into());
+        }
+        if design.lines_only() && style != Style::Outline {
+            return Err("This design is made of fine lines, so it can only be engraved as an outline.".into());
+        }
+    }
     // A sketch stands in for the photograph and is then engraved the same way.
-    let picture = if style == Style::Sketch {
-        sketch_of_picture(&app, &state)?
+    let picture = if design.is_some() {
+        None
+    } else if style == Style::Sketch {
+        Some(sketch_of_picture(&app, &state)?)
     } else {
-        state.picture.lock().unwrap().clone().ok_or("Choose a picture first.")?
+        Some(state.picture.lock().unwrap().clone().ok_or("Choose a picture first.")?)
+    };
+    let aspect = match (&design, &picture) {
+        (Some(design), _) => design.aspect(),
+        (None, Some(picture)) => picture.aspect(),
+        (None, None) => unreachable!("one of the two was loaded above"),
+    };
+    let at_size = |columns: u32, rows: u32| match (&design, &picture) {
+        (Some(design), _) => design.picture(columns, rows),
+        (None, Some(picture)) => picture.resized(columns, rows),
+        (None, None) => unreachable!("one of the two was loaded above"),
     };
     let material = materials::find(&material).ok_or("Choose a material first.")?;
     let settings = raster::Settings {
@@ -209,19 +258,23 @@ fn prepare(
     };
 
     // Leave room on the bed for the run-up at each end of a row, and for tall pictures.
-    let widest = (BED_MM - 2.0 * settings.overscan_mm()).min(BED_MM / picture.aspect());
+    let widest = (BED_MM - 2.0 * settings.overscan_mm()).min(BED_MM / aspect);
     let width_mm = width_mm.clamp(SMALLEST_MM.min(widest), widest);
     let columns = (width_mm / DOT_MM).round().max(1.0) as u32;
-    let rows = ((columns as f64 * picture.aspect()).round().max(1.0)) as u32;
+    let rows = ((columns as f64 * aspect).round().max(1.0)) as u32;
 
     let tone = |mut picture: Picture| {
         picture.auto_levels();
         picture.shift_tone(darkness.clamp(-3, 3));
         picture
     };
-    let (bitmap, program) = if style == Style::Outline {
+    let (bitmap, program) = if let (Some(design), Style::Outline) = (&design, style) {
+        // A design already has its lines; there is nothing to find.
+        let drawing = design.drawing(columns as f64 * DOT_MM);
+        (drawing.to_bitmap(DOT_MM), job::vector::engrave(&drawing, settings))
+    } else if style == Style::Outline {
         let scale = DOT_MM / art::outline::TRACE_MM;
-        let coarse = picture.resized(
+        let coarse = at_size(
             ((columns as f64 * scale).round() as u32).max(1),
             ((rows as f64 * scale).round() as u32).max(1),
         );
@@ -230,8 +283,19 @@ fn prepare(
         // For a drawing, "darker" means more lines rather than a darker tone.
         let drawing = art::outline::trace(&coarse, darkness);
         (drawing.to_bitmap(DOT_MM), job::vector::engrave(&drawing, settings))
+    } else if let (Some(design), Style::Bold) = (&design, style) {
+        // Filled in: every shape burns solid whatever its colour, and only what is
+        // white or nearly white is left alone.
+        let mut drawn = design.picture(columns, rows);
+        let paper = (DESIGN_PAPER + 0.04 * darkness.clamp(-3, 3) as f32).min(0.99);
+        for value in &mut drawn.luma {
+            *value = if *value < paper { 0.0 } else { 1.0 };
+        }
+        let bitmap = art::dither::dots(&drawn, style);
+        let program = raster::engrave(&bitmap, settings);
+        (bitmap, program)
     } else {
-        let bitmap = art::dither::dots(&tone(picture.resized(columns, rows)), style);
+        let bitmap = art::dither::dots(&tone(at_size(columns, rows)), style);
         let program = raster::engrave(&bitmap, settings);
         (bitmap, program)
     };

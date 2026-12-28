@@ -35,6 +35,15 @@
   let goggles = $state(false);
   let jogStep = $state(10);
 
+  // A ready-made design (an SVG file) is engraved as drawn rather than interpreted.
+  let isDesign = $state(false);
+  // A design of hairlines, which can only be followed, not filled in.
+  let linesOnly = $state(false);
+  const DESIGN_STYLES: { id: Style; name: string; about: string }[] = [
+    { id: "bold", name: "Filled in", about: "Solid shapes, exactly as drawn. Best for most logos and lettering." },
+    { id: "photo", name: "Shaded", about: "Keeps lighter and darker colors as soft shading." },
+    { id: "outline", name: "Outline", about: "Follows the edges of each shape. Very quick to engrave." },
+  ];
   const ALL_STYLES: { id: Style; name: string; about: string }[] = [
     { id: "photo", name: "Photo", about: "Soft shading. Best for photographs." },
     { id: "sketch", name: "Sketch", about: "Turns a photograph into a pencil drawing." },
@@ -43,7 +52,11 @@
   ];
   // Sketch needs its drawing model, which some copies of Photon Finish leave out.
   let sketchAvailable = $state(false);
-  const STYLES = $derived(ALL_STYLES.filter((choice) => choice.id !== "sketch" || sketchAvailable));
+  const STYLES = $derived(
+    isDesign
+      ? DESIGN_STYLES.filter((choice) => !linesOnly || choice.id === "outline")
+      : ALL_STYLES.filter((choice) => choice.id !== "sketch" || sketchAvailable),
+  );
   // Set when an engraving ends early and the head should go back to where it began.
   let shouldReturn = false;
 
@@ -89,11 +102,22 @@
     if (typeof path === "string") await usePicture(path);
   }
 
+  async function chooseDesign() {
+    const path = await open({ multiple: false, filters: [{ name: "Designs", extensions: ["svg"] }] });
+    if (typeof path === "string") await usePicture(path);
+  }
+
   async function usePicture(path: string) {
     loading = true;
     notice = null;
     try {
-      await api.loadPicture(path);
+      const opened = await api.loadPicture(path);
+      // Each kind starts on the style that suits it best.
+      if (opened.lines_only) style = "outline";
+      else if (opened.design) style = "bold";
+      else if (isDesign) style = "photo";
+      isDesign = opened.design;
+      linesOnly = opened.lines_only;
       hasPicture = true;
       prepared = null;
       stylePreviews = { photo: null, bold: null, outline: null, sketch: null };
@@ -297,12 +321,25 @@
     {#if step === "Pick"}
       <section class="centre">
         <h2>What would you like to engrave?</h2>
-        <button class="big primary" onclick={choosePicture} disabled={loading}>
-          {loading ? "Opening…" : "Choose a picture"}
-        </button>
-        <p class="hint">Or drag a picture from a folder and drop it anywhere on this window.</p>
+        <div class="kinds">
+          <div class="kind">
+            <h3>A photo or picture</h3>
+            <p>A photograph, drawing or scan. You choose how it should look.</p>
+            <button class="big primary" onclick={choosePicture} disabled={loading}>
+              {loading ? "Opening…" : "Choose a picture"}
+            </button>
+          </div>
+          <div class="kind">
+            <h3>A ready-made design</h3>
+            <p>A logo or lettering saved as an SVG file. It is engraved exactly as drawn.</p>
+            <button class="big primary" onclick={chooseDesign} disabled={loading}>
+              {loading ? "Opening…" : "Choose a design"}
+            </button>
+          </div>
+        </div>
+        <p class="hint">Or drag a file from a folder and drop it anywhere on this window.</p>
         {#if hasPicture}
-          <button class="quiet" onclick={() => go("Style")}>Keep the picture I already chose</button>
+          <button class="quiet" onclick={() => go("Style")}>Keep the {isDesign ? "design" : "picture"} I already chose</button>
         {/if}
       </section>
     {:else if step === "Style"}
@@ -317,11 +354,14 @@
             </button>
           {/each}
         </div>
-        <label class="slider">
-          <span>Lighter</span>
-          <input type="range" min="-2" max="2" step="1" bind:value={darkness} oninput={refreshSoon} onchange={refreshStylePreviews} aria-label="Lighter or darker" />
-          <span>Darker</span>
-        </label>
+        <!-- A design's own lines are what they are; there is nothing to make lighter. -->
+        {#if !(isDesign && style === "outline")}
+          <label class="slider">
+            <span>Lighter</span>
+            <input type="range" min="-2" max="2" step="1" bind:value={darkness} oninput={refreshSoon} onchange={refreshStylePreviews} aria-label="Lighter or darker" />
+            <span>Darker</span>
+          </label>
+        {/if}
       </section>
     {:else if step === "Material"}
       <section class="split">
@@ -567,6 +607,30 @@
     align-items: center;
     justify-content: center;
     text-align: center;
+  }
+  .kinds {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.2rem;
+    width: min(100%, 46rem);
+  }
+  .kind {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1.4rem;
+    border-radius: 16px;
+    background: #fffdf9;
+    border: 1px solid #e2d6c5;
+  }
+  .kind h3 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .kind p {
+    margin: 0;
+    flex: 1;
+    color: #5c4f40;
   }
   section.split {
     display: grid;

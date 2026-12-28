@@ -5,7 +5,7 @@ A simple, friendly program for running a **Comgrow Comgo Z1** laser engraver.
 Photon Finish is for people who want to engrave a picture without learning laser
 software. There are five screens and one decision on each:
 
-1. **Pick** a picture.
+1. **Pick** a picture, or a ready-made design saved as an SVG file.
 2. **Style** — choose how it should look, by looking.
 3. **Material** — say what you are engraving on and how big.
 4. **Place** — move the laser over the middle of your piece.
