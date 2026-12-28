@@ -164,6 +164,23 @@ fn load_picture(state: State<App>, path: String) -> Reply<PictureInfo> {
     Ok(info)
 }
 
+/// A photograph of the person's own piece, made small enough to sit behind the preview.
+#[tauri::command(async)]
+fn load_background(path: String) -> Reply<String> {
+    const LONGEST_SIDE: u32 = 1400;
+    let image = art::picture::open(std::path::Path::new(&path))?;
+    let image = image.resize(LONGEST_SIDE, LONGEST_SIDE, image::imageops::FilterType::Triangle);
+    let mut jpeg = Vec::new();
+    image
+        .to_rgb8()
+        .write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 80))
+        .map_err(|_| "Photon Finish could not use that picture as a background.".to_string())?;
+    Ok(format!(
+        "data:image/jpeg;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&jpeg)
+    ))
+}
+
 #[derive(Serialize)]
 struct Prepared {
     /// The engraving as it will come out, as an image the interface can show.
@@ -450,6 +467,7 @@ pub fn run() {
             disconnect,
             startup_picture,
             load_picture,
+            load_background,
             can_sketch,
             prepare,
             jog,
@@ -467,4 +485,30 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("Photon Finish could not start");
+}
+
+#[cfg(test)]
+mod background_tests {
+    use super::*;
+
+    #[test]
+    fn a_photo_of_the_piece_is_made_small_enough_to_show() {
+        let path = std::env::temp_dir().join("photon-finish-background-test.png");
+        image::RgbImage::from_pixel(3000, 1000, image::Rgb([180, 140, 90]))
+            .save(&path)
+            .unwrap();
+        let shown = load_background(path.to_string_lossy().into_owned()).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let jpeg = base64::engine::general_purpose::STANDARD
+            .decode(shown.strip_prefix("data:image/jpeg;base64,").expect("a JPEG the screen can show"))
+            .unwrap();
+        let image = image::load_from_memory(&jpeg).unwrap();
+        assert_eq!((image.width(), image.height()), (1400, 467));
+    }
+
+    #[test]
+    fn something_that_is_not_a_picture_is_refused_politely() {
+        let message = load_background("/no/such/file.jpg".into()).unwrap_err();
+        assert!(message.contains("could not open that picture"), "{message}");
+    }
 }

@@ -14,5 +14,7 @@ named after the material it stands for and is a reduced copy of a photograph.
 | `ceramic.jpg` | Colin Watts, Unsplash (`Xb7SC-Odr78`) |
 | `steel.jpg` | Source not recorded (`stainless-steel-none-g8nd1f.jpg`); confirm it may be redistributed before this repository is made public. |
 
-The Unsplash photographs are used under the Unsplash licence. Acrylic and glass have
-no photograph and are shown as a plain colour.
+The Unsplash photographs are used under the Unsplash licence.
+
+`acrylic.jpg` and `glass.jpg` are not photographs: both are clear, so there is little
+to photograph. They were drawn for Photon Finish as a pale sheet with soft reflections.

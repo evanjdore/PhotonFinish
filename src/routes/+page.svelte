@@ -11,6 +11,7 @@
   type Step = (typeof STEPS)[number];
   const PICTURE_TYPES = ["jpg", "jpeg", "png", "bmp", "gif", "webp"];
   const MODULE_KEY = "photon-finish.module";
+  const BACKGROUND_KEY = "photon-finish.background";
 
   let step = $state<Step>("Pick");
   let notice = $state<string | null>(null);
@@ -62,8 +63,35 @@
 
   const material = $derived(materials.find((m) => m.id === materialId));
   // Materials that have a photograph to show behind the preview; the rest use a plain color.
-  const TEXTURED = ["wood", "solid-wood", "bamboo", "leather", "fabric", "anodized", "steel", "ceramic"];
-  const texture = $derived(TEXTURED.includes(materialId) ? `/textures/${materialId}.jpg` : null);
+  const TEXTURED = ["wood", "solid-wood", "bamboo", "leather", "fabric", "acrylic", "anodized", "steel", "glass", "ceramic"];
+  // A photo of the person's own piece, if they chose one. It stays until they remove it.
+  let ownBackground = $state<string | null>(localStorage.getItem(BACKGROUND_KEY));
+  let loadingBackground = $state(false);
+  const texture = $derived(ownBackground ?? (TEXTURED.includes(materialId) ? `/textures/${materialId}.jpg` : null));
+
+  async function chooseBackground() {
+    const path = await open({ multiple: false, filters: [{ name: "Pictures", extensions: PICTURE_TYPES }] });
+    if (typeof path !== "string") return;
+    loadingBackground = true;
+    try {
+      ownBackground = await api.loadBackground(path);
+      // Remembering it is a nicety; if there is no room, it simply lasts until closing.
+      try {
+        localStorage.setItem(BACKGROUND_KEY, ownBackground);
+      } catch {
+        /* too large to keep */
+      }
+    } catch (error) {
+      say(error);
+    } finally {
+      loadingBackground = false;
+    }
+  }
+
+  function clearBackground() {
+    ownBackground = null;
+    localStorage.removeItem(BACKGROUND_KEY);
+  }
   const job = $derived(machine?.job ?? null);
   const burning = $derived(job?.kind === "burn");
   const tracing = $derived(job?.kind === "frame");
@@ -379,6 +407,17 @@
             {/each}
           </div>
           {#if material?.note}<p class="tip">{material.note}</p>{/if}
+          <div class="background">
+            {#if ownBackground}
+              <span class="hint">The preview is shown on your own photo.</span>
+              <button class="quiet" onclick={chooseBackground} disabled={loadingBackground}>Change photo</button>
+              <button class="quiet" onclick={clearBackground}>Remove it</button>
+            {:else}
+              <button class="quiet" onclick={chooseBackground} disabled={loadingBackground}>
+                {loadingBackground ? "Opening…" : "Show the preview on a photo of my own piece"}
+              </button>
+            {/if}
+          </div>
 
           <h3>How big?</h3>
           <input type="range" min="10" max={prepared?.max_width_mm ?? 380} step="5" bind:value={widthMm} oninput={refreshSoon} aria-label="Width of the engraving" />
@@ -634,6 +673,15 @@
     margin: 0;
     flex: 1;
     color: #5c4f40;
+  }
+  .background {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.4rem;
+  }
+  .background .quiet {
+    padding-left: 0;
   }
   section.split {
     display: grid;

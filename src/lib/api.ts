@@ -72,6 +72,7 @@ export const api = {
   startupPicture: () => invoke<string | null>("startup_picture"),
   canSketch: () => invoke<boolean>("can_sketch"),
   loadPicture: (path: string) => invoke<{ aspect: number; design: boolean; lines_only: boolean }>("load_picture", { path }),
+  loadBackground: (path: string) => invoke<string>("load_background", { path }),
   prepare: (options: { style: Style; widthMm: number; material: string; module: Module; darkness: number }) =>
     invoke<Prepared>("prepare", options),
   jog: (dx: number, dy: number) => invoke<void>("jog", { dx, dy }),
