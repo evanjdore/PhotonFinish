@@ -43,6 +43,8 @@ export interface Snapshot {
   x: number;
   y: number;
   job: JobProgress | null;
+  /** The engraver has not yet found its starting corner, so it cannot be used. */
+  needs_home: boolean;
 }
 
 export interface Prepared {
@@ -74,6 +76,7 @@ export const api = {
     invoke<Prepared>("prepare", options),
   jog: (dx: number, dy: number) => invoke<void>("jog", { dx, dy }),
   jogCancel: () => invoke<void>("jog_cancel"),
+  home: () => invoke<void>("home"),
   unlock: () => invoke<void>("unlock"),
   showOutline: () => invoke<void>("show_outline"),
   startBurn: () => invoke<void>("start_burn"),

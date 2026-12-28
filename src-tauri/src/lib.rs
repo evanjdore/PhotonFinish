@@ -8,6 +8,7 @@ pub mod art;
 pub mod job;
 pub mod machine;
 pub mod materials;
+pub mod placement;
 
 use art::picture::Picture;
 use art::Style;
@@ -44,6 +45,9 @@ struct App {
     program: Mutex<Option<Program>>,
     /// Where the head was when the last engraving began, in machine coordinates.
     burn_start: Mutex<Option<(f64, f64)>>,
+    /// Where the last arrow press sent the head, and when. Quick presses queue up, so
+    /// the next one is measured from here rather than from where the head has got to.
+    jog_target: Mutex<Option<((f64, f64), std::time::Instant)>>,
 }
 
 type Reply<T> = Result<T, String>;
@@ -80,7 +84,8 @@ fn list_materials() -> &'static [Material] {
 #[tauri::command]
 fn connect(app: AppHandle, state: State<App>, port: Option<String>, practice: bool) -> Reply<()> {
     let wire: Box<dyn Transport> = if practice {
-        Box::new(Simulator::new(PRACTICE_SPEEDUP, false).0)
+        // Locked until it has found its corner, like the real engraver.
+        Box::new(Simulator::new(PRACTICE_SPEEDUP, true).0)
     } else {
         let path = port.ok_or("No engraver was found. Check that it is switched on and plugged in.")?;
         Box::new(SerialTransport::open(&path).map_err(|_| {
@@ -245,17 +250,54 @@ fn prepare(
 /// Move the head by a distance in millimetres.
 #[tauri::command]
 fn jog(state: State<App>, dx: f64, dy: f64) -> Reply<()> {
-    state.with_link(|link| link.jog(dx, dy, JOG_SPEED))
+    state.with_link(|link| {
+        // An engraver that cannot find its corner has no known bed to stay on.
+        let Some(bed) = link.bed() else {
+            link.jog(dx, dy, JOG_SPEED);
+            return Ok(());
+        };
+        let snapshot = link.snapshot();
+        let mut target = state.jog_target.lock().unwrap();
+        // While earlier presses are still being carried out, carry on from where they
+        // end. The state takes a moment to show a move has begun, hence the timer.
+        let from = match *target {
+            Some((spot, when)) if snapshot.state == MachineState::Jog || when.elapsed().as_millis() < 600 => spot,
+            _ => (snapshot.x, snapshot.y),
+        };
+        let to = placement::clamp(bed, from, dx, dy);
+        if (to.0 - from.0).abs() < 0.01 && (to.1 - from.1).abs() < 0.01 {
+            return Err("The laser head is already at the edge of the engraver's frame.".to_string());
+        }
+        link.jog_to(to.0, to.1, JOG_SPEED);
+        *target = Some((to, std::time::Instant::now()));
+        Ok(())
+    })?
 }
 
 #[tauri::command]
 fn jog_cancel(state: State<App>) -> Reply<()> {
+    *state.jog_target.lock().unwrap() = None;
     state.with_link(Controller::jog_cancel)
 }
 
 #[tauri::command]
 fn home(state: State<App>) -> Reply<()> {
+    *state.jog_target.lock().unwrap() = None;
     state.with_link(Controller::home)
+}
+
+/// Refuse a job that would carry the head off the bed, or that starts before the
+/// engraver knows where the head is. The outline and the engraving share this check,
+/// so the outline never passes where the engraving would be refused.
+fn check_placement(link: &Controller, program: &Program) -> Reply<()> {
+    let snapshot = link.snapshot();
+    if snapshot.needs_home {
+        return Err("The engraver has to find its starting corner first.".into());
+    }
+    match link.bed() {
+        Some(bed) => placement::fit(bed, (snapshot.x, snapshot.y), program.reach_x_mm, program.height_mm / 2.0),
+        None => Ok(()),
+    }
 }
 
 #[tauri::command]
@@ -277,19 +319,28 @@ fn show_outline(state: State<App>) -> Reply<()> {
     let program = state.program.lock().unwrap();
     let program = program.as_ref().ok_or("Choose a picture first.")?;
     let lines = job::frame(program.width_mm, program.height_mm);
-    state.with_link(|link| link.run(JobKind::Frame, lines))
+    *state.jog_target.lock().unwrap() = None;
+    state.with_link(|link| {
+        check_placement(link, program)?;
+        link.run(JobKind::Frame, lines);
+        Ok(())
+    })?
 }
 
 /// Start engraving the prepared picture.
 #[tauri::command]
 fn start_burn(state: State<App>) -> Reply<()> {
     let program = state.program.lock().unwrap();
-    let lines = program.as_ref().ok_or("Choose a picture first.")?.lines.clone();
+    let program = program.as_ref().ok_or("Choose a picture first.")?;
+    let lines = program.lines.clone();
+    *state.jog_target.lock().unwrap() = None;
     state.with_link(|link| {
+        check_placement(link, program)?;
         let snapshot = link.snapshot();
         *state.burn_start.lock().unwrap() = Some((snapshot.x, snapshot.y));
         link.run(JobKind::Burn, lines);
-    })
+        Ok(())
+    })?
 }
 
 /// After an engraving is stopped partway, put the head back over the middle of the

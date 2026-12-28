@@ -10,7 +10,7 @@
 
 use super::messages;
 use super::transport::Transport;
-use super::{Event, JobKind, JobProgress, MachineState, Snapshot};
+use super::{Bed, Event, JobKind, JobProgress, MachineState, Snapshot};
 use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -24,6 +24,8 @@ const RX_LIMIT: usize = 120;
 const POLL_EVERY: Duration = Duration::from_millis(200);
 /// How long a connected board may stay silent before we call the link dead.
 const SILENCE_LIMIT: Duration = Duration::from_secs(6);
+/// Travel assumed on each axis when the board does not say: the Comgo Z1's bed, mm.
+const DEFAULT_TRAVEL: f64 = 400.0;
 /// How long a newly opened port gets to answer at all.
 const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 const LOG_LINES: usize = 400;
@@ -49,6 +51,8 @@ struct Shared {
     snapshot: Snapshot,
     connected: bool,
     settings: HashMap<u32, f64>,
+    /// Where the head came to rest after it last found its home corner.
+    home: Option<(f64, f64)>,
     log: VecDeque<String>,
 }
 
@@ -69,9 +73,11 @@ impl Controller {
                 x: 0.0,
                 y: 0.0,
                 job: None,
+                needs_home: false,
             },
             connected: false,
             settings: HashMap::new(),
+            home: None,
             log: VecDeque::new(),
         }));
         let worker = Worker {
@@ -93,6 +99,8 @@ impl Controller {
             last_poll: Instant::now() - POLL_EVERY,
             nudged: false,
             halting: None,
+            home: None,
+            awaiting_home: false,
         };
         let thread = std::thread::Builder::new()
             .name("engraver-link".into())
@@ -121,6 +129,22 @@ impl Controller {
     /// A controller setting read at connection, e.g. `22` for "homing enabled".
     pub fn setting(&self, number: u32) -> Option<f64> {
         self.shared.lock().unwrap().settings.get(&number).copied()
+    }
+
+    /// The area the head can reach, known once the engraver has found its home corner.
+    pub fn bed(&self) -> Option<Bed> {
+        let shared = self.shared.lock().unwrap();
+        let home = shared.home?;
+        let setting = |number: u32| shared.settings.get(&number).copied();
+        // Bit 0 of `$23` is the x axis and bit 1 the y axis; a set bit means that axis
+        // moves toward smaller numbers to find its switch.
+        let mask = setting(23).unwrap_or(0.0) as u32;
+        Some(Bed::from_home(
+            home,
+            (mask & 1 != 0, mask & 2 != 0),
+            (setting(130).unwrap_or(DEFAULT_TRAVEL), setting(131).unwrap_or(DEFAULT_TRAVEL)),
+            setting(27).unwrap_or(0.0),
+        ))
     }
 
     /// The recent raw conversation, for the hidden troubleshooting view.
@@ -228,6 +252,10 @@ struct Worker {
     nudged: bool,
     /// Set while we bring the machine to a stop and reset it.
     halting: Option<Halting>,
+    /// Where the head rested after finding its home corner, while that is still true.
+    home: Option<(f64, f64)>,
+    /// A homing cycle has just succeeded and the next report at rest gives its position.
+    awaiting_home: bool,
 }
 
 impl Worker {
@@ -392,9 +420,13 @@ impl Worker {
         } else {
             self.remember(line);
             if let Some((number, value)) = line.strip_prefix('$').and_then(|s| s.split_once('='))
-                && let (Ok(number), Ok(value)) = (number.parse(), value.trim().parse())
+                && let (Ok(number), Ok(value)) = (number.parse::<u32>(), value.trim().parse())
             {
                 self.shared.lock().unwrap().settings.insert(number, value);
+                // Whether the engraver can home decides what the screen asks for.
+                if number == 22 {
+                    self.publish();
+                }
             }
         }
         Ok(())
@@ -449,18 +481,29 @@ impl Worker {
                     messages::error(code)
                 },
             }),
+            // The corner has been found; the next report at rest says where it is.
+            (false, None) if sent.homing => self.awaiting_home = true,
             (false, None) => {}
         }
         Ok(())
     }
 
+    /// The board no longer knows where the head is, so neither do we.
+    fn forget_home(&mut self) {
+        self.home = None;
+        self.awaiting_home = false;
+        self.shared.lock().unwrap().home = None;
+    }
+
     fn hear_alarm(&mut self, code: u32) {
         self.state = MachineState::Alarm;
+        self.forget_home();
         self.unanswered.clear();
         self.used = 0;
         self.manual.clear();
         // An alarm that follows our own stop is expected and not worth reporting.
         if self.halting.is_some() {
+            self.publish();
             return;
         }
         let message = messages::alarm(code);
@@ -488,7 +531,9 @@ impl Worker {
             self.manual.clear();
             self.manual.push_back("$X".into());
         } else {
+            // The board restarted by itself and has lost track of the head.
             self.manual.clear();
+            self.forget_home();
             if let Some(job) = self.job.take() {
                 (self.emit)(Event::JobFailed {
                     kind: job.kind,
@@ -523,6 +568,11 @@ impl Worker {
         if let Some(position) = machine.or(work.map(|(x, y)| (x + offset.0, y + offset.1))) {
             self.position = position;
         }
+        if self.awaiting_home && self.state == MachineState::Idle {
+            self.awaiting_home = false;
+            self.home = Some(self.position);
+            self.shared.lock().unwrap().home = self.home;
+        }
 
         self.mark_connected("Grbl");
 
@@ -541,7 +591,9 @@ impl Worker {
     }
 
     fn publish(&mut self) {
+        let can_home = self.shared.lock().unwrap().settings.get(&22).is_some_and(|&v| v != 0.0);
         let snapshot = Snapshot {
+            needs_home: can_home && self.home.is_none(),
             state: self.state,
             x: self.position.0,
             y: self.position.1,
@@ -609,6 +661,12 @@ impl Worker {
             } else {
                 self.remember(&format!("> {line}"));
                 self.manual.pop_front();
+                if line == "$H" {
+                    // The board answers nothing until it has found the corner, so say
+                    // what it is doing ourselves.
+                    self.state = MachineState::Home;
+                    self.publish();
+                }
             }
         }
     }
@@ -827,6 +885,60 @@ mod tests {
         rig.wait_for("job to finish", |e| matches!(e, Event::JobFinished { .. }));
         rig.controller.jog_to(40.0, 25.0, 3000.0);
         rig.wait_for("return", |e| matches!(e, Event::Status(s) if s.x == 40.0 && s.y == 25.0 && s.state == MachineState::Idle));
+    }
+
+    #[test]
+    fn homing_tells_us_where_the_bed_is() {
+        let rig = rig(1e6, true);
+        rig.wait_for("the lock", |e| matches!(e, Event::Status(s) if s.state == MachineState::Alarm && s.needs_home));
+        assert_eq!(rig.controller.bed(), None);
+        rig.controller.home();
+        rig.wait_for("homing to be reported", |e| matches!(e, Event::Status(s) if s.state == MachineState::Home));
+        rig.wait_for("the corner", |e| matches!(e, Event::Status(s) if s.state == MachineState::Idle && !s.needs_home));
+        assert_eq!(
+            rig.controller.bed(),
+            Some(Bed {
+                min_x: 0.0,
+                max_x: 400.0,
+                min_y: 0.0,
+                max_y: 400.0
+            })
+        );
+    }
+
+    #[test]
+    fn an_alarm_forgets_where_the_bed_is() {
+        let rig = rig(1e6, true);
+        rig.controller.home();
+        rig.wait_for("the corner", |e| matches!(e, Event::Status(s) if s.state == MachineState::Idle && !s.needs_home));
+        rig.sim.trip_alarm(1);
+        rig.wait_for("the alarm", |e| matches!(e, Event::Status(s) if s.state == MachineState::Alarm && s.needs_home));
+        assert_eq!(rig.controller.bed(), None);
+    }
+
+    #[test]
+    fn stopping_a_job_keeps_the_bed() {
+        let rig = rig(100.0, true);
+        rig.controller.home();
+        rig.wait_for("the corner", |e| matches!(e, Event::Status(s) if s.state == MachineState::Idle && !s.needs_home));
+        let bed = rig.controller.bed();
+        assert!(bed.is_some());
+        rig.controller.run(JobKind::Burn, zigzag(200));
+        rig.wait_for("progress", |e| matches!(e, Event::Status(s) if s.job.as_ref().is_some_and(|j| j.done > 5)));
+        rig.controller.stop();
+        rig.wait_for("the stop", |e| matches!(e, Event::JobStopped { .. }));
+        rig.wait_for("ready again", |e| matches!(e, Event::Status(s) if s.state == MachineState::Idle && s.job.is_none()));
+        assert_eq!(rig.controller.bed(), bed);
+        assert!(!rig.controller.snapshot().needs_home);
+    }
+
+    #[test]
+    fn a_board_that_cannot_home_never_asks_to() {
+        let rig = rig(1e6, false);
+        rig.wait_for_state(MachineState::Idle);
+        rig.wait_for("settings", |_| rig.controller.setting(22).is_some());
+        assert!(!rig.controller.snapshot().needs_home);
+        assert_eq!(rig.controller.bed(), None);
     }
 
     #[test]

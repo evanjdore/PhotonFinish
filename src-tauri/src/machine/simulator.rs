@@ -460,6 +460,7 @@ impl Sim {
                 for setting in [
                     "$10=1".to_string(),
                     format!("$22={homing}"),
+                    "$23=3".to_string(),
                     "$30=1000".to_string(),
                     "$31=0".to_string(),
                     "$32=1".to_string(),

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
+  import logo from "$lib/assets/logo.svg";
   import Preview from "$lib/Preview.svelte";
   import { api, onMachineEvent, sentence } from "$lib/api";
   import type { MachineEvent, Material, Module, Prepared, Snapshot, Style } from "$lib/api";
@@ -51,7 +52,10 @@
   const burning = $derived(job?.kind === "burn");
   const tracing = $derived(job?.kind === "frame");
   const locked = $derived(machine?.state === "alarm");
-  const ready = $derived(link === "connected" && machine?.state === "idle" && !job);
+  // The engraver is searching for its starting corner, or still has to.
+  const finding = $derived(machine?.state === "home");
+  const lost = $derived(link === "connected" && (finding || !!machine?.needs_home));
+  const ready = $derived(link === "connected" && machine?.state === "idle" && !job && !lost);
   const fraction = $derived(job && job.total > 0 ? job.done / job.total : 0);
 
   function say(error: unknown) {
@@ -155,7 +159,7 @@
         link = "connected";
         break;
       case "status":
-        machine = { state: event.state, x: event.x, y: event.y, job: event.job };
+        machine = { state: event.state, x: event.x, y: event.y, job: event.job, needs_home: event.needs_home };
         // Wait until the engraver has settled before asking it to move again.
         if (shouldReturn && event.state === "idle" && !event.job) {
           shouldReturn = false;
@@ -263,7 +267,7 @@
 
 <div class="app">
   <header>
-    <h1>Photon Finish</h1>
+    <h1><img src={logo} alt="Photon Finish" /></h1>
     <ol class="steps" aria-label="Steps">
       {#each STEPS as name, index}
         <li class={{ current: name === step, done: STEPS.indexOf(step) > index }} aria-current={name === step ? "step" : undefined}>
@@ -356,6 +360,13 @@
             <p>Switch the engraver on and plug its USB cable into this computer. Photon Finish will find it by itself.</p>
             <p class="hint">{link === "connecting" ? "Connecting…" : "Looking for the engraver…"}</p>
             <button class="quiet" onclick={startPractice}>Practice without the engraver</button>
+          {:else if lost}
+            <h2>The engraver needs to find its starting corner</h2>
+            <p>It does this each time it is switched on, and after a problem, so that it knows where the laser head is and can keep your picture inside its frame.</p>
+            <p><strong>The laser head will move by itself</strong> to one corner, with the laser switched off. Check that nothing is in its way.</p>
+            <button class="big primary" onclick={act(api.home)} disabled={finding}>
+              {finding ? "Finding the corner…" : "Get ready"}
+            </button>
           {:else if locked}
             <h2>The engraver is locked</h2>
             <p>It locks itself for safety when it is switched on or after a problem. Check that nothing is in the way of the laser head.</p>
@@ -472,9 +483,10 @@
   }
   h1 {
     margin: 0;
-    font-size: 1.25rem;
-    letter-spacing: 0.01em;
-    color: #b8400e;
+    line-height: 0;
+  }
+  h1 img {
+    height: 2.1rem;
   }
   .steps {
     display: flex;
