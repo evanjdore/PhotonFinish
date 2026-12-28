@@ -15,8 +15,11 @@
     ondone();
   }
 
-  // A click or a key press skips the rest of the animation.
-  function skip() {
+  // A click or a key press skips the rest of the animation. The key press is used
+  // up here so it cannot also do something in the program underneath.
+  function skip(event: Event) {
+    event.preventDefault();
+    event.stopPropagation();
     leaving = true;
   }
 
@@ -31,9 +34,9 @@
   });
 </script>
 
-<svelte:window onkeydown={skip} />
+<svelte:window onkeydowncapture={skip} />
 
-<div class="splash" class:leaving role="presentation" onclick={skip} onanimationend={faded}>
+<div class={["splash", { leaving }]} role="presentation" onclick={skip} onanimationend={faded}>
   <svg role="img" aria-label="Photon Finish" viewBox="-8 -8 334 116">
     <defs>
       <linearGradient id="splash-bowl" x1="52.84" y1="67.76" x2="90.12" y2="8.68" gradientUnits="userSpaceOnUse">
@@ -42,7 +45,7 @@
       </linearGradient>
     </defs>
     <path class="f-fill" d="M.34,99.33L19.51,9.16c1-4.73,5.64-8.55,10.36-8.55h35.76l-3.63,17.1h-27.21l-5.95,27.98h27.21l-3.64,17.11h-27.2l-7.77,36.53H.34Z" />
-    <path class="bowl-fill" d="M71.85.61c17.17,0,28.14,13.92,24.49,31.09-3.65,17.17-20.53,31.1-37.71,31.1l3.64-17.11c7.73,0,15.32-6.26,16.97-13.99,1.64-7.73-3.3-13.99-11.02-13.99L71.85.61Z" />
+    <path class="bowl-fill" fill="url(#splash-bowl)" d="M71.85.61c17.17,0,28.14,13.92,24.49,31.09-3.65,17.17-20.53,31.1-37.71,31.1l3.64-17.11c7.73,0,15.32-6.26,16.97-13.99,1.64-7.73-3.3-13.99-11.02-13.99L71.85.61Z" />
     <g class="burn">
       <path class="trace f-trace" pathLength="1" d="M.34,99.33L19.51,9.16c1-4.73,5.64-8.55,10.36-8.55h35.76l-3.63,17.1h-27.21l-5.95,27.98h27.21l-3.64,17.11h-27.2l-7.77,36.53H.34Z" />
       <path class="trace bowl-trace" pathLength="1" d="M71.85.61c17.17,0,28.14,13.92,24.49,31.09-3.65,17.17-20.53,31.1-37.71,31.1l3.64-17.11c7.73,0,15.32-6.26,16.97-13.99,1.64-7.73-3.3-13.99-11.02-13.99L71.85.61Z" />
@@ -95,7 +98,6 @@
     animation: fade-in 0.45s ease-out 1s both;
   }
   .bowl-fill {
-    fill: url(#splash-bowl);
     animation: fade-in 0.45s ease-out 1.4s both;
   }
   .word {

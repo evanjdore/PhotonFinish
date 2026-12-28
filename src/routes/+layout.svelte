@@ -7,8 +7,18 @@
   let starting = $state(true);
 </script>
 
-{@render children()}
+<!-- The program starts its work underneath straight away, but cannot be clicked or
+     typed into until the animation is out of the way. -->
+<div class="program" inert={starting}>
+  {@render children()}
+</div>
 
 {#if starting}
   <Splash ondone={() => (starting = false)} />
 {/if}
+
+<style>
+  .program {
+    display: contents;
+  }
+</style>
