@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: url(#linear-gradient);
+      }
+
+      .cls-2 {
+        fill: #0f1b33;
+      }
+    </style>
+    <linearGradient id="linear-gradient" x1="78.3" y1="-2.25" x2="87.75" y2="12.71" gradientTransform="translate(-259 59) scale(4 -4)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5b6cff"/>
+      <stop offset="1" stop-color="#22d3ff"/>
+    </linearGradient>
+  </defs>
+  <g id="Icon1">
+    <path id="F" class="cls-2" d="M1.03,100L20.44,8.66C21.46,3.88,26.16,0,30.94,0h36.22l-3.68,17.32h-27.56l-6.02,28.35h27.56l-3.69,17.32h-27.56l-7.86,37.01H1.03Z"/>
+    <path id="bowl" class="cls-1" d="M73.46,0c17.4,0,28.5,14.1,24.8,31.5-3.69,17.39-20.79,31.49-38.19,31.49l3.69-17.32c7.82,0,15.52-6.35,17.18-14.17,1.66-7.83-3.33-14.18-11.16-14.18L73.46,0Z"/>
+  </g>
+</svg>

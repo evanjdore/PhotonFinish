@@ -8,3 +8,7 @@ node_modules
 !.env.example
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Kept out of iCloud Drive: it offloads these files and builds then hang.
+*.nosync
+/node_modules

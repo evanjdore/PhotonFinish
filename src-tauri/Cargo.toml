@@ -43,5 +43,16 @@ strip = true
 [profile.dev]
 opt-level = 2
 
-[profile.dev.package."*"]
+# Only the libraries that do the heavy arithmetic; optimising every dependency made a
+# first build take 26 minutes on GitHub's Windows machines.
+[profile.dev.package.matrixmultiply]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.visioncortex]
+opt-level = 3
+
+[profile.dev.package.vtracer]
 opt-level = 3

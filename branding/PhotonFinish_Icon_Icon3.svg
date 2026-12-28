@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: url(#linear-gradient-2);
+      }
+
+      .cls-2 {
+        fill: url(#linear-gradient);
+      }
+
+      .cls-3 {
+        fill: #0f1b33;
+      }
+    </style>
+    <linearGradient id="linear-gradient" x1="90.81" y1="9.19" x2="8.3" y2="91.7" gradientUnits="userSpaceOnUse">
+      <stop offset=".18" stop-color="#5b6cff"/>
+      <stop offset=".32" stop-color="#5772ff"/>
+      <stop offset=".51" stop-color="#4c85ff"/>
+      <stop offset=".73" stop-color="#3ba5ff"/>
+      <stop offset=".98" stop-color="#23d0ff"/>
+      <stop offset="1" stop-color="#22d3ff"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="-161.81" y1="-1.8" x2="-153.3" y2="11.66" gradientTransform="translate(701 59) scale(4 -4)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f46c1f"/>
+      <stop offset="1" stop-color="#f3c768"/>
+    </linearGradient>
+  </defs>
+  <rect class="cls-2" width="100" height="100" rx="10" ry="10"/>
+  <g id="Icon1">
+    <path id="F" class="cls-3" d="M5.92,95L23.4,12.8c.91-4.31,5.14-7.8,9.45-7.8h32.6l-3.32,15.59h-24.8l-5.42,25.51h24.8l-3.31,15.59h-24.81l-7.08,33.31H5.92Z"/>
+    <path id="bowl" class="cls-1" d="M71.12,5c15.65,0,25.64,12.69,22.32,28.35-3.33,15.65-18.72,28.34-34.37,28.34l3.31-15.59c7.04,0,13.97-5.71,15.47-12.75,1.49-7.05-3-12.76-10.05-12.76L71.12,5Z"/>
+  </g>
+</svg>
