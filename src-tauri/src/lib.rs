@@ -1,0 +1,355 @@
+//! Photon Finish: a simple way to run a Comgrow Comgo Z1 laser engraver.
+//!
+//! [`machine`] talks to the engraver, [`art`] turns a picture into dots, [`job`] turns
+//! dots into moves, and [`materials`] holds the manual's speed and power tables. This
+//! file is the thin layer that lets the interface ask for those things.
+
+pub mod art;
+pub mod job;
+pub mod machine;
+pub mod materials;
+
+use art::picture::Picture;
+use art::Style;
+use base64::Engine;
+use job::raster::{self, DOT_MM};
+use job::Program;
+use machine::grbl::Controller;
+use machine::simulator::Simulator;
+use machine::transport::{self, PortInfo, SerialTransport, Transport};
+use machine::{JobKind, MachineState};
+use materials::{Material, Module};
+use serde::Serialize;
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, State};
+
+/// The Comgo Z1's working area is 400 mm square (manual, "Parameters").
+const BED_MM: f64 = 400.0;
+const SMALLEST_MM: f64 = 10.0;
+/// How many times faster than a real engraver practice mode runs.
+const PRACTICE_SPEEDUP: f64 = 20.0;
+/// Speed of arrow-button moves, mm/min.
+const JOG_SPEED: f64 = 3000.0;
+
+#[derive(Default)]
+struct App {
+    link: Mutex<Option<Controller>>,
+    picture: Mutex<Option<Picture>>,
+    /// The picture in colour at the drawing network's size, for the Sketch style.
+    colours: Mutex<Option<image::RgbImage>>,
+    /// The pencil drawing of the picture, once it has been made.
+    sketch: Mutex<Option<Picture>>,
+    /// The drawing network, loaded the first time it is needed.
+    sketcher: std::sync::OnceLock<Option<art::sketch::Network>>,
+    program: Mutex<Option<Program>>,
+    /// Where the head was when the last engraving began, in machine coordinates.
+    burn_start: Mutex<Option<(f64, f64)>>,
+}
+
+type Reply<T> = Result<T, String>;
+
+const NOT_CONNECTED: &str = "The engraver is not connected.";
+
+impl App {
+    fn with_link<T>(&self, action: impl FnOnce(&Controller) -> T) -> Reply<T> {
+        match self.link.lock().unwrap().as_ref() {
+            Some(link) if link.is_connected() || link.snapshot().state == MachineState::Connecting => Ok(action(link)),
+            _ => Err(NOT_CONNECTED.into()),
+        }
+    }
+}
+
+fn data_url(png: &[u8]) -> String {
+    format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(png)
+    )
+}
+
+#[tauri::command]
+fn list_ports() -> Vec<PortInfo> {
+    transport::list_ports()
+}
+
+#[tauri::command]
+fn list_materials() -> &'static [Material] {
+    materials::MATERIALS
+}
+
+/// Open the link to the engraver, or to the pretend one when `practice` is set.
+#[tauri::command]
+fn connect(app: AppHandle, state: State<App>, port: Option<String>, practice: bool) -> Reply<()> {
+    let wire: Box<dyn Transport> = if practice {
+        Box::new(Simulator::new(PRACTICE_SPEEDUP, false).0)
+    } else {
+        let path = port.ok_or("No engraver was found. Check that it is switched on and plugged in.")?;
+        Box::new(SerialTransport::open(&path).map_err(|_| {
+            "The engraver's connection is in use by another program. \
+             Close LaserGRBL or LightBurn if either is open, then try again."
+                .to_string()
+        })?)
+    };
+    let mut link = state.link.lock().unwrap();
+    // Close any old link first so the port is free.
+    *link = None;
+    *link = Some(Controller::start(wire, move |event| {
+        let _ = app.emit("machine", event);
+    }));
+    Ok(())
+}
+
+#[tauri::command]
+fn disconnect(state: State<App>) {
+    *state.link.lock().unwrap() = None;
+}
+
+/// A picture named when the program was started, as happens when someone drops a file
+/// on the Photon Finish icon or picks "Open with".
+#[tauri::command]
+fn startup_picture() -> Option<String> {
+    std::env::args()
+        .skip(1)
+        .find(|arg| !arg.starts_with('-') && std::path::Path::new(arg).is_file())
+}
+
+#[derive(Serialize)]
+struct PictureInfo {
+    /// Height divided by width.
+    aspect: f64,
+}
+
+#[tauri::command(async)]
+fn load_picture(state: State<App>, path: String) -> Reply<PictureInfo> {
+    let image = art::picture::open(std::path::Path::new(&path))?;
+    let picture = art::picture::from_image(&image);
+    let info = PictureInfo {
+        aspect: picture.aspect(),
+    };
+    *state.picture.lock().unwrap() = Some(picture);
+    *state.colours.lock().unwrap() = Some(art::sketch::colours(&image));
+    *state.sketch.lock().unwrap() = None;
+    *state.program.lock().unwrap() = None;
+    Ok(info)
+}
+
+#[derive(Serialize)]
+struct Prepared {
+    /// The engraving as it will come out, as an image the interface can show.
+    preview: String,
+    width_mm: f64,
+    height_mm: f64,
+    minutes: f64,
+    /// Widest the picture can be on this engraver, millimetres.
+    max_width_mm: f64,
+}
+
+/// Where the drawing network's weights are kept.
+fn sketch_weights(app: &AppHandle) -> Option<std::path::PathBuf> {
+    use tauri::Manager;
+    let path = app
+        .path()
+        .resolve("resources/sketch.safetensors", tauri::path::BaseDirectory::Resource)
+        .ok()?;
+    path.is_file().then_some(path)
+}
+
+/// Whether this copy of Photon Finish can make pencil drawings.
+#[tauri::command]
+fn can_sketch(app: AppHandle) -> bool {
+    sketch_weights(&app).is_some()
+}
+
+/// The pencil drawing of the loaded picture, made on first use and then kept.
+fn sketch_of_picture(app: &AppHandle, state: &App) -> Reply<Picture> {
+    const UNAVAILABLE: &str = "The Sketch style is not available in this copy of Photon Finish.";
+    let mut sketch = state.sketch.lock().unwrap();
+    if let Some(sketch) = sketch.as_ref() {
+        return Ok(sketch.clone());
+    }
+    let network = state
+        .sketcher
+        .get_or_init(|| {
+            let bytes = std::fs::read(sketch_weights(app)?).ok()?;
+            art::sketch::Network::from_safetensors(&bytes).ok()
+        })
+        .as_ref()
+        .ok_or(UNAVAILABLE)?;
+    let colours = state.colours.lock().unwrap();
+    let drawing = network.sketch(colours.as_ref().ok_or("Choose a picture first.")?);
+    *sketch = Some(drawing.clone());
+    Ok(drawing)
+}
+
+/// Work out the engraving for the loaded picture and remember it as the job to run.
+#[tauri::command(async)]
+fn prepare(
+    app: AppHandle,
+    state: State<App>,
+    style: Style,
+    width_mm: f64,
+    material: String,
+    module: Module,
+    darkness: i32,
+) -> Reply<Prepared> {
+    // A sketch stands in for the photograph and is then engraved the same way.
+    let picture = if style == Style::Sketch {
+        sketch_of_picture(&app, &state)?
+    } else {
+        state.picture.lock().unwrap().clone().ok_or("Choose a picture first.")?
+    };
+    let material = materials::find(&material).ok_or("Choose a material first.")?;
+    let settings = raster::Settings {
+        speed_mm_min: material.speed(module),
+        power: material.power(module),
+    };
+
+    // Leave room on the bed for the run-up at each end of a row, and for tall pictures.
+    let widest = (BED_MM - 2.0 * settings.overscan_mm()).min(BED_MM / picture.aspect());
+    let width_mm = width_mm.clamp(SMALLEST_MM.min(widest), widest);
+    let columns = (width_mm / DOT_MM).round().max(1.0) as u32;
+    let rows = ((columns as f64 * picture.aspect()).round().max(1.0)) as u32;
+
+    let tone = |mut picture: Picture| {
+        picture.auto_levels();
+        picture.shift_tone(darkness.clamp(-3, 3));
+        picture
+    };
+    let (bitmap, program) = if style == Style::Outline {
+        let scale = DOT_MM / art::outline::TRACE_MM;
+        let coarse = picture.resized(
+            ((columns as f64 * scale).round() as u32).max(1),
+            ((rows as f64 * scale).round() as u32).max(1),
+        );
+        let mut coarse = coarse;
+        coarse.auto_levels();
+        // For a drawing, "darker" means more lines rather than a darker tone.
+        let drawing = art::outline::trace(&coarse, darkness);
+        (drawing.to_bitmap(DOT_MM), job::vector::engrave(&drawing, settings))
+    } else {
+        let bitmap = art::dither::dots(&tone(picture.resized(columns, rows)), style);
+        let program = raster::engrave(&bitmap, settings);
+        (bitmap, program)
+    };
+
+    let prepared = Prepared {
+        preview: data_url(&bitmap.to_png(1400)),
+        width_mm: program.width_mm,
+        height_mm: program.height_mm,
+        minutes: program.seconds / 60.0,
+        max_width_mm: widest.floor(),
+    };
+    *state.program.lock().unwrap() = Some(program);
+    Ok(prepared)
+}
+
+/// Move the head by a distance in millimetres.
+#[tauri::command]
+fn jog(state: State<App>, dx: f64, dy: f64) -> Reply<()> {
+    state.with_link(|link| link.jog(dx, dy, JOG_SPEED))
+}
+
+#[tauri::command]
+fn jog_cancel(state: State<App>) -> Reply<()> {
+    state.with_link(Controller::jog_cancel)
+}
+
+#[tauri::command]
+fn home(state: State<App>) -> Reply<()> {
+    state.with_link(Controller::home)
+}
+
+#[tauri::command]
+fn unlock(state: State<App>) -> Reply<()> {
+    state.with_link(Controller::unlock)
+}
+
+/// Whether this engraver is set up to find its own home corner.
+#[tauri::command]
+fn can_home(state: State<App>) -> bool {
+    state
+        .with_link(|link| link.setting(22).is_some_and(|v| v != 0.0))
+        .unwrap_or(false)
+}
+
+/// Trace the outline of the prepared picture with the laser off.
+#[tauri::command]
+fn show_outline(state: State<App>) -> Reply<()> {
+    let program = state.program.lock().unwrap();
+    let program = program.as_ref().ok_or("Choose a picture first.")?;
+    let lines = job::frame(program.width_mm, program.height_mm);
+    state.with_link(|link| link.run(JobKind::Frame, lines))
+}
+
+/// Start engraving the prepared picture.
+#[tauri::command]
+fn start_burn(state: State<App>) -> Reply<()> {
+    let program = state.program.lock().unwrap();
+    let lines = program.as_ref().ok_or("Choose a picture first.")?.lines.clone();
+    state.with_link(|link| {
+        let snapshot = link.snapshot();
+        *state.burn_start.lock().unwrap() = Some((snapshot.x, snapshot.y));
+        link.run(JobKind::Burn, lines);
+    })
+}
+
+/// After an engraving is stopped partway, put the head back over the middle of the
+/// piece, where it was when the engraving began, so it can simply be started again.
+#[tauri::command]
+fn return_to_start(state: State<App>) -> Reply<()> {
+    let Some((x, y)) = *state.burn_start.lock().unwrap() else {
+        return Ok(());
+    };
+    state.with_link(|link| link.jog_to(x, y, JOG_SPEED))
+}
+
+#[tauri::command]
+fn pause(state: State<App>) -> Reply<()> {
+    state.with_link(Controller::pause)
+}
+
+#[tauri::command]
+fn resume(state: State<App>) -> Reply<()> {
+    state.with_link(Controller::resume)
+}
+
+#[tauri::command]
+fn stop(state: State<App>) -> Reply<()> {
+    state.with_link(Controller::stop)
+}
+
+/// The recent raw conversation with the engraver, for troubleshooting.
+#[tauri::command]
+fn machine_log(state: State<App>) -> Vec<String> {
+    state.with_link(Controller::log).unwrap_or_default()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(App::default())
+        .invoke_handler(tauri::generate_handler![
+            list_ports,
+            list_materials,
+            connect,
+            disconnect,
+            startup_picture,
+            load_picture,
+            can_sketch,
+            prepare,
+            jog,
+            jog_cancel,
+            home,
+            unlock,
+            can_home,
+            show_outline,
+            start_burn,
+            return_to_start,
+            pause,
+            resume,
+            stop,
+            machine_log,
+        ])
+        .run(tauri::generate_context!())
+        .expect("Photon Finish could not start");
+}
