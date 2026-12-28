@@ -1,18 +1,34 @@
 <script lang="ts">
   // The engraving as it will look: dark dots laid over the colour of the material.
-  let { image, swatch = "#d9b382", label }: { image: string | null; swatch?: string; label: string } = $props();
+  import Working from "./Working.svelte";
+
+  let {
+    image,
+    swatch = "#d9b382",
+    texture = null,
+    label,
+  }: { image: string | null; swatch?: string; texture?: string | null; label: string } = $props();
 </script>
 
-<div class="preview" style:background={swatch} role="img" aria-label={label}>
+<!-- The plain colour shows at once and stays for materials that have no photograph. -->
+<div
+  class="preview"
+  style:background-color={swatch}
+  style:background-image={texture ? `url("${texture}")` : null}
+  role="img"
+  aria-label={label}
+>
   {#if image}
     <img src={image} alt="" />
   {:else}
-    <span class="working">Working…</span>
+    <Working />
   {/if}
 </div>
 
 <style>
   .preview {
+    background-size: cover;
+    background-position: center;
     display: grid;
     /* One cell exactly the size of the frame, so a wide picture cannot push it wider. */
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -37,9 +53,5 @@
     /* White lets the material show through; black stays dark, like a burn. */
     mix-blend-mode: multiply;
     opacity: 0.88;
-  }
-  .working {
-    color: rgb(0 0 0 / 0.55);
-    font-size: 1.1rem;
   }
 </style>

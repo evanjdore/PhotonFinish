@@ -61,6 +61,9 @@
   let shouldReturn = false;
 
   const material = $derived(materials.find((m) => m.id === materialId));
+  // Materials that have a photograph to show behind the preview; the rest use a plain color.
+  const TEXTURED = ["wood", "solid-wood", "bamboo", "leather", "fabric", "anodized", "steel", "ceramic"];
+  const texture = $derived(TEXTURED.includes(materialId) ? `/textures/${materialId}.jpg` : null);
   const job = $derived(machine?.job ?? null);
   const burning = $derived(job?.kind === "burn");
   const tracing = $derived(job?.kind === "frame");
@@ -348,7 +351,7 @@
         <div class="choices">
           {#each STYLES as choice (choice.id)}
             <button class={["card", { chosen: style === choice.id }]} onclick={() => chooseStyle(choice.id)} aria-pressed={style === choice.id}>
-              <div class="frame"><Preview image={stylePreviews[choice.id]} swatch={material?.swatch} label={`${choice.name} style preview`} /></div>
+              <div class="frame"><Preview image={stylePreviews[choice.id]} swatch={material?.swatch} texture={texture} label={`${choice.name} style preview`} /></div>
               <strong>{choice.name}</strong>
               <span>{choice.about}</span>
             </button>
@@ -365,7 +368,7 @@
       </section>
     {:else if step === "Material"}
       <section class="split">
-        <div class="frame tall"><Preview image={prepared?.preview ?? null} swatch={material?.swatch} label="Preview of the engraving" /></div>
+        <div class="frame tall"><Preview image={prepared?.preview ?? null} swatch={material?.swatch} texture={texture} label="Preview of the engraving" /></div>
         <div class="panel">
           <h2>What are you engraving on?</h2>
           <div class="chips">
@@ -393,7 +396,7 @@
       </section>
     {:else if step === "Place"}
       <section class="split">
-        <div class="frame tall"><Preview image={prepared?.preview ?? null} swatch={material?.swatch} label="Preview of the engraving" /></div>
+        <div class="frame tall"><Preview image={prepared?.preview ?? null} swatch={material?.swatch} texture={texture} label="Preview of the engraving" /></div>
         <div class="panel">
           {#if link !== "connected"}
             <h2>Connect the engraver</h2>
@@ -434,7 +437,7 @@
       </section>
     {:else if step === "Burn"}
       <section class="split">
-        <div class="frame tall"><Preview image={prepared?.preview ?? null} swatch={material?.swatch} label="Preview of the engraving" /></div>
+        <div class="frame tall"><Preview image={prepared?.preview ?? null} swatch={material?.swatch} texture={texture} label="Preview of the engraving" /></div>
         <div class="panel">
           {#if burning && job}
             <h2>{job.paused ? "Paused" : "Engraving…"}</h2>
