@@ -28,11 +28,11 @@ Photon Finish is for people who want to engrave a photo or a logo without learni
 
 ## The user guide
 
-The guide walks through a whole engraving with a screenshot of every step. It lives in [`docs/`](docs/index.html) as a small website, ready to be published with GitHub Pages (Settings → Pages → Deploy from a branch → `main`, `/docs`). Until it is published, open `docs/index.html` in a browser.
+The guide walks through a whole engraving with a screenshot of every step. Read it at **[evanjdore.github.io/photon-finish](https://evanjdore.github.io/photon-finish/)**. Its pages are kept in [`docs/`](docs/) and published with GitHub Pages.
 
 ## Installing
 
-Download one file from the [Releases page](https://github.com/evanjdore/photon-finish/releases) (open the newest release and look under **Assets**). The project is private for now, so the page only opens for people who have been given access.
+Download one file from the [Releases page](https://github.com/evanjdore/photon-finish/releases) (open the newest release and look under **Assets**).
 
 ### Mac
 
@@ -50,7 +50,7 @@ Download one file from the [Releases page](https://github.com/evanjdore/photon-f
 
 The installers are not signed, which is why both systems warn you the first time. On Windows the engraver may also need a USB driver before the computer can see it; Windows usually fetches it by itself. This has not been checked yet.
 
-The guide's [Install page](docs/install.html) has the full steps.
+The guide's [Install page](https://evanjdore.github.io/photon-finish/install.html) has the full steps.
 
 ## How it works
 
