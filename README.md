@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/logo-white.png" alt="Photon Finish" width="320"></p>
+<p align="center"><img src="docs/images/logo-readme.png" alt="Photon Finish" width="480"></p>
 
 # Photon Finish
 
