@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install · Photon Finish guide</title>
+  <meta name="description" content="How to get Photon Finish onto a Mac or a Windows 10 (or newer) computer.">
+  <link rel="icon" href="images/favicon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to the page</a>
+  <header class="top">
+    <a class="brand" href="index.html"><img src="images/logo.svg" alt="Photon Finish" width="140" height="44"></a>
+    <span class="tag">User guide</span>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Guide pages">
+      <ul>
+        <li><a href="index.html">Welcome</a></li>
+        <li><a href="install.html" aria-current="page">Install</a></li>
+        <li><a href="walkthrough.html">Your first engraving</a></li>
+        <li><a href="designs.html">Logos and lettering</a></li>
+        <li><a href="engraver.html">The engraver page</a></li>
+        <li><a href="practice.html">Practice mode</a></li>
+        <li><a href="projects.html">Saved projects</a></li>
+        <li><a href="settings.html">Engraver settings</a></li>
+        <li><a href="troubleshooting.html">If something goes wrong</a></li>
+      </ul>
+    </nav>
+    <main id="content">
+      <h1>Install</h1>
+      <p class="lead">How to get Photon Finish onto a Mac or a Windows 10 (or newer) computer.</p>
+
+<div class="warn"><strong>No download yet.</strong> The first version of Photon Finish has not been published. The steps below apply once it is. Until then, the only way to run it is to build it yourself; see the README in the project.</div>
+<h2>Download it</h2>
+<p>Once a version is published, it will be on the project's <a href="https://github.com/evanjdore/photon-finish/releases">Releases page</a>. Open the newest release and download one file:</p>
+<ul>
+  <li><strong>Mac:</strong> the file ending in <code>.dmg</code>. One file works on both newer (Apple silicon) and older (Intel) Macs.</li>
+  <li><strong>Windows 10 or newer:</strong> the file ending in <code>-setup.exe</code>.</li>
+</ul>
+<p>The project is private at the moment, so that page only opens for people who have been given access to it.</p>
+
+<h2>On a Mac</h2>
+<ol>
+  <li>Open the <code>.dmg</code> file you downloaded.</li>
+  <li>Drag <strong>Photon Finish</strong> onto the <strong>Applications</strong> folder.</li>
+  <li>Open Photon Finish from Applications.</li>
+</ol>
+<h3>If the Mac will not open it</h3>
+<p>Photon Finish is not signed with Apple, so the first time you open it the Mac will warn you that it cannot check the app. This is expected. Do this once:</p>
+<ol>
+  <li>Try to open Photon Finish, and close the warning.</li>
+  <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>.</li>
+  <li>Scroll down to the line about Photon Finish and press <strong>Open Anyway</strong>, then confirm.</li>
+</ol>
+<p>On older versions of macOS you can instead hold Control, click Photon Finish in Applications, choose <strong>Open</strong>, and then <strong>Open</strong> again.</p>
+<p>If the Mac says the app "is damaged and can't be opened", it is usually the same block and not real damage. Someone comfortable with the Terminal app can clear it with this line:</p>
+<pre><code>xattr -cr "/Applications/Photon Finish.app"</code></pre>
+
+<h2>On Windows</h2>
+<ol>
+  <li>Open the <code>-setup.exe</code> file you downloaded and follow its steps.</li>
+  <li>Open Photon Finish from the Start menu.</li>
+</ol>
+<h3>If Windows blocks it</h3>
+<p>The installer is not signed, so Windows may show a blue box that says "Windows protected your PC". Press <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+<h3>If Windows cannot see the engraver</h3>
+<p>Windows may need a small piece of software, called a driver, before it can talk to the engraver through the USB cable. Whether the Comgo Z1 needs one has not been checked yet. If Photon Finish keeps saying "Looking for the engraver…" with the engraver switched on and plugged in, look in the engraver's own manual or on Comgrow's website for a USB driver.</p>
+
+<h2>Check it works, with no engraver</h2>
+<p>You do not need the engraver to try Photon Finish. Open it, choose a picture, and on the Place step press <strong>Practice without the engraver</strong>. See <a href="practice.html">Practice mode</a>.</p>
+
+      <nav class="pager" aria-label="Previous and next page"><a href="index.html">← Welcome</a><a href="walkthrough.html">Your first engraving →</a></nav>
+    </main>
+  </div>
+  <footer>Photon Finish is free software under the MIT license. A laser engraver can start fires and damage eyesight: wear the goggles and stay with it.</footer>
+</body>
+</html>

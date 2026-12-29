@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Engraver settings · Photon Finish guide</title>
+  <meta name="description" content="Speed, power and the other settings, for people who want to change them by hand.">
+  <link rel="icon" href="images/favicon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to the page</a>
+  <header class="top">
+    <a class="brand" href="index.html"><img src="images/logo.svg" alt="Photon Finish" width="140" height="44"></a>
+    <span class="tag">User guide</span>
+  </header>
+  <div class="layout">
+    <nav class="side" aria-label="Guide pages">
+      <ul>
+        <li><a href="index.html">Welcome</a></li>
+        <li><a href="install.html">Install</a></li>
+        <li><a href="walkthrough.html">Your first engraving</a></li>
+        <li><a href="designs.html">Logos and lettering</a></li>
+        <li><a href="engraver.html">The engraver page</a></li>
+        <li><a href="practice.html">Practice mode</a></li>
+        <li><a href="projects.html">Saved projects</a></li>
+        <li><a href="settings.html" aria-current="page">Engraver settings</a></li>
+        <li><a href="troubleshooting.html">If something goes wrong</a></li>
+      </ul>
+    </nav>
+    <main id="content">
+      <h1>Engraver settings</h1>
+      <p class="lead">Speed, power and the other settings, for people who want to change them by hand.</p>
+
+<p><strong>You do not need this page to make a good engraving.</strong> Photon Finish chooses all of these for you from the Comgo Z1 manual. They are here for people who want to experiment.</p>
+<figure><a href="images/check-engraver-settings.jpg"><img src="images/check-engraver-settings.jpg" width="1445" height="840" loading="lazy" alt="The Check step with Engraver settings opened: Speed 2500 mm per minute, Laser power 100 percent, Times over the whole picture 1, Space between lines 0.1 mm, Run-up past each edge set to Automatic, Engrave in both directions ticked, The laser sweeps Side to side, Swap light and dark unticked, How shading is made Fine scatter, and a 'Back to recommended' button."></a><figcaption>Engraver settings, opened on the Check step.</figcaption></figure>
+<p>On the Check step, press <strong>Engraver settings</strong> to open the list. Only the settings that apply to your style are shown. Anything you change is marked <strong>changed</strong>, the picture and the time are worked out again, and <strong>Back to recommended</strong> undoes all of it.</p>
+<table>
+  <tr><th>Setting</th><th>What it does</th><th>Range</th></tr>
+  <tr><td>Speed, mm per minute</td><td>How fast the laser head moves. Slower burns darker and takes longer.</td><td>100 to 6000</td></tr>
+  <tr><td>Laser power, percent</td><td>How strong the laser is. Less power burns lighter.</td><td>1 to 100</td></tr>
+  <tr><td>Times over the whole picture</td><td>Engraves the whole picture again on top of itself, for a deeper, darker mark. Twice over takes twice as long.</td><td>1 to 10</td></tr>
+  <tr><td>Space between lines, mm</td><td>How far apart the laser's sweeps are. Closer is darker and slower; further apart is quicker, but shows as stripes.</td><td>0.05 to 0.3</td></tr>
+  <tr><td>Run-up past each edge, mm</td><td>How far the head travels past the edge of the picture to get up to speed. Automatic suits almost every picture.</td><td>Automatic, or 0 to 10</td></tr>
+  <tr><td>Engrave in both directions</td><td>Engraves on the way out and on the way back. Unticking it engraves one way only, which is slower but can line up more neatly.</td><td>On or off</td></tr>
+  <tr><td>The laser sweeps</td><td>Side to side, or front to back.</td><td>Two choices</td></tr>
+  <tr><td>Swap light and dark</td><td>Engraves the light parts instead of the dark ones.</td><td>On or off</td></tr>
+  <tr><td>How shading is made</td><td>The pattern of tiny dots that makes greys, for Photo and Sketch: Fine scatter, Smooth scatter, Soft scatter, Crisp scatter, Newsprint grid or No shading.</td><td>Six choices</td></tr>
+</table>
+<p>The recommended speed and power are shown beside their boxes. Anything typed outside a range is set to the nearest allowed value.</p>
+<h2>The recommended speed and power</h2>
+<p>These come from the engraving tables in the Comgo Z1 manual.</p>
+<table>
+  <tr><th>Material</th><th>5 watt laser</th><th>10 watt laser</th></tr>
+  <tr><td>Wood board, solid wood, bamboo</td><td>2500 mm per minute, 100%</td><td>5000 mm per minute, 100%</td></tr>
+  <tr><td>Leather</td><td>2000, 100%</td><td>4500, 100%</td></tr>
+  <tr><td>Fabric</td><td>5000, 40%</td><td>5000, 20%</td></tr>
+  <tr><td>Acrylic</td><td>1500, 100%</td><td>2500, 100%</td></tr>
+  <tr><td>Anodized metal</td><td>800, 100%</td><td>1500, 100%</td></tr>
+  <tr><td>Stainless steel</td><td>300, 100%</td><td>600, 100%</td></tr>
+  <tr><td>Glass, ceramic</td><td>700, 100%</td><td>1200, 100%</td></tr>
+</table>
+<h2>Things to know</h2>
+<ul>
+  <li>If you change the material after changing speed or power by hand, your own speed and power are kept and stay marked as changed.</li>
+  <li>A change can make the engraving reach a little further. If it no longer fits where the laser head is, the Check step says so and offers a <strong>Move it</strong> link back to Place.</li>
+  <li>The settings are saved with a <a href="projects.html">project</a>.</li>
+</ul>
+
+      <nav class="pager" aria-label="Previous and next page"><a href="projects.html">← Saved projects</a><a href="troubleshooting.html">If something goes wrong →</a></nav>
+    </main>
+  </div>
+  <footer>Photon Finish is free software under the MIT license. A laser engraver can start fires and damage eyesight: wear the goggles and stay with it.</footer>
+</body>
+</html>

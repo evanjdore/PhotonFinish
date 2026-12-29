@@ -1,24 +1,65 @@
+<p align="center"><img src="docs/images/logo.svg" alt="Photon Finish" width="320"></p>
+
 # Photon Finish
 
-A simple, friendly program for running a **Comgrow Comgo Z1** laser engraver.
+A simple, friendly program for engraving pictures with a **Comgrow Comgo Z1** laser engraver.
 
-Photon Finish is for people who want to engrave a picture without learning laser
-software. There are five screens and one decision on each:
+Photon Finish is for people who want to engrave a photo or a logo without learning laser software. It asks one plain question at a time, shows you what the result will look like, and takes the laser's speed and power from the Comgo Z1 manual so there are no numbers to know. It runs on Mac and on Windows 10 or newer.
 
-1. **Pick** a picture, or a ready-made design saved as an SVG file.
-2. **Style** — choose how it should look, by looking.
-3. **Material** — say what you are engraving on and how big.
-4. **Place** — move the laser over the middle of your piece.
-5. **Burn** — goggles on, press Start.
+> **Status: early.** Everything works from start to finish against the built-in practice engraver. **It has not yet been run on a real Comgo Z1.** Do not leave it unattended with a real machine until that has been done and this note is removed.
 
-Speed and power come from the tables in the Comgo Z1 manual, so there are no numbers
-to type.
+![The Style step, showing a photo of a pigeon as four previews on wood: Photo, Sketch, Bold and Outline](docs/images/style.jpg)
 
-## Status
+![The Check step, showing how the engraving should look when finished beside a summary of every choice](docs/images/check.jpg)
 
-Early. Photo, sketch (pencil drawing), bold black-and-white and outline engraving work end to end against the built-in
-practice engraver. **It has not yet been run on a real Comgo Z1.** Do not leave it
-unattended with a real machine until that has been done and this note is removed.
+## What it does
+
+- **Photos and pictures** (JPG, PNG, BMP, GIF, WebP) in four styles: Photo, Sketch (a pencil drawing), Bold and Outline.
+- **Ready-made designs** saved as SVG files, such as logos and lettering, engraved exactly as drawn.
+- **Fine-tuning by eye**: lighter or darker, contrast, how many lines, and removing the background behind the main subject.
+- **Size typed in cm or inches**, always in the picture's own proportions.
+- **Ten materials**, from wood and leather to glass and stainless steel, for the 5 watt and 10 watt lasers.
+- **A 3D view of the engraver** that shows where the picture will go, and traces its edge with the laser off before you start.
+- **A preview of the finished look** worked out from the settings in use.
+- **Saved projects** (`.photon` files) that keep a picture and all its choices for next time.
+- **Practice mode**, to try everything with no engraver plugged in.
+- **Engraver settings** (speed, power, number of passes and more) for people who want to change them by hand. Nobody has to.
+
+## The user guide
+
+The guide walks through a whole engraving with a screenshot of every step. It lives in [`docs/`](docs/index.html) as a small website, ready to be published with GitHub Pages (Settings → Pages → Deploy from a branch → `main`, `/docs`). Until it is published, open `docs/index.html` in a browser.
+
+## Installing
+
+**No release has been published yet.** These steps apply once the first one is.
+
+1. Go to the [Releases page](https://github.com/evanjdore/photon-finish/releases) and open the newest release.
+2. Download the file for your computer:
+   - **Mac:** the `.dmg` file (one file for both Apple silicon and Intel Macs). Open it and drag Photon Finish to Applications.
+   - **Windows 10 or newer:** the `-setup.exe` file. Open it and follow its steps.
+
+The installers are not signed, so both systems warn you the first time:
+
+- **Mac:** try to open Photon Finish, close the warning, then go to System Settings → Privacy & Security and press **Open Anyway**. (On older macOS: Control-click the app, choose Open, then Open.)
+- **Windows:** on the blue "Windows protected your PC" box, press **More info**, then **Run anyway**.
+
+On Windows the engraver may also need a USB driver before the computer can see it. This has not been checked yet.
+
+The guide's [Install page](docs/install.html) has the full steps.
+
+## How it works
+
+Seven steps, with Back and Next at the bottom. Any step you have reached can be opened again from the bar at the top, and nothing you chose is lost.
+
+1. **Pick** a photo, a design, or a saved project.
+2. **Style**: choose how it should look, by looking.
+3. **Appearance**: fine-tune the look and set the size.
+4. **Material**: say what you are engraving on and which laser is fitted.
+5. **Place**: move the laser over your piece and see where the picture will go.
+6. **Check**: read everything back, and save the project if you like.
+7. **Burn**: goggles on, press Start. Pause or Stop at any time.
+
+See [Your first engraving](docs/walkthrough.html) in the guide.
 
 ## Safety
 
@@ -28,38 +69,43 @@ A laser engraver can start fires and damage eyesight.
 - Never leave the engraver running on its own.
 - Use it in a well-ventilated room.
 
+Photon Finish helps where it can: Start stays switched off until you confirm your goggles are on, the edge of the picture is traced with the laser off, an engraving that would leave the working area is refused, and any alarm, error or lost connection stops the engraving with the laser off.
+
 ## Building from source
 
 You need [Node.js](https://nodejs.org) and [Rust](https://rustup.rs).
 
 ```sh
 npm install
-npm run tauri dev      # run it
-npm run tauri build    # make an installer
+bash scripts/fetch-models.sh   # once: downloads the background remover (176 MB)
+npm run tauri dev              # run it
+npm run tauri build            # make an installer
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-On Windows, Photon Finish needs Windows 10 or newer.
-
-## How it is put together
+Pushing a tag that starts with `v` builds the Mac `.dmg` and the Windows installer and attaches them to a draft release (see `.github/workflows/release.yml`).
 
 | Folder | What it does |
 |---|---|
-| `src-tauri/src/machine` | Talks to the engraver over USB, and includes a pretend engraver for practice and testing |
-| `src-tauri/src/art` | Turns a picture into burn / don't-burn dots, or into lines (using [VTracer](https://github.com/visioncortex/vtracer)) |
+| `src` | The seven screens (Svelte) |
+| `src-tauri/src/machine` | Talks to the engraver over USB, and includes the practice engraver |
+| `src-tauri/src/art` | Turns a picture into dots or lines, and works out the finished look |
 | `src-tauri/src/job` | Turns dots or lines into the moves the engraver makes |
 | `src-tauri/src/materials.rs` | Speed and power for each material, from the manual |
-| `src` | The five screens |
+| `src-tauri/src/choices.rs` | Appearance and engraver settings, and their limits |
+| `src-tauri/src/project.rs` | Saved `.photon` projects |
+| `docs` | The user guide |
 
-## Licence
+[BUILD_PLAN.md](BUILD_PLAN.md) records how the app is designed and what is still to do.
 
-MIT.
+## Credits
 
-The Sketch style uses the line-drawing network from "Learning to generate line
-drawings that convey geometry and semantics" by Caroline Chan, Frédo Durand and
-Phillip Isola (CVPR 2022). See `src-tauri/resources/README.md` for where its weights
-come from. The Outline style uses [VTracer](https://github.com/visioncortex/vtracer).
+- **Sketch style:** the line-drawing network from "Learning to generate line drawings that convey geometry and semantics" by Caroline Chan, Frédo Durand and Phillip Isola (CVPR 2022). The code is MIT licensed. The author has not yet confirmed the license of the weights themselves; see [`src-tauri/resources/README.md`](src-tauri/resources/README.md).
+- **Remove the background:** [U²-Net](https://github.com/xuebinqin/U-2-Net) by Xuebin Qin and others (Apache-2.0). Its weights are downloaded by `scripts/fetch-models.sh` and are not in this repository.
+- **Outline style:** [VTracer](https://github.com/visioncortex/vtracer).
+- **Material photographs:** from Unsplash, listed in [`static/textures/CREDITS.md`](static/textures/CREDITS.md). The source of `steel.jpg` is not recorded and must be confirmed before this repository is made public.
+- Built with [Tauri](https://tauri.app) and [Svelte](https://svelte.dev).
 
-"Remove the background" uses [U²-Net](https://github.com/xuebinqin/U-2-Net) by Xuebin Qin
-and others (Apache-2.0). Its 176 MB weights are not in this repository: run
-`scripts/fetch-models.sh` once after cloning to download them.
+## License
+
+[MIT](LICENSE).

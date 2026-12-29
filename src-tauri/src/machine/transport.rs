@@ -3,8 +3,13 @@
 use std::io;
 use std::time::Duration;
 
-/// The Comgo Z1's fixed serial speed (manual, Troubleshooting 2).
-pub const BAUD: u32 = 115_200;
+/// The serial speeds a Comgo Z1 may talk at, the likeliest first. The manual gives
+/// 115200, but boards with newer firmware answer only at a faster one: an engraver
+/// greeting itself as "COMGO V2.1" was found at 921600, and owners report 230400 too.
+/// Nobody should have to choose, so each is tried in turn.
+pub const SPEEDS: [u32; 4] = [115_200, 921_600, 230_400, 57_600];
+/// How long to wait for a reply at each speed.
+const ANSWER_WAIT: Duration = Duration::from_millis(500);
 
 /// USB vendor id of the WCH CH340 serial chip on the Comgo Z1 board.
 const CH340_VENDOR: u16 = 0x1A86;
@@ -21,13 +26,59 @@ pub struct SerialTransport {
 }
 
 impl SerialTransport {
+    /// Open the port at whichever speed the engraver answers at. One that answers at
+    /// none (it may be restarting, which some boards do when the port opens) is opened
+    /// at the manual's speed, where its greeting will be heard if it comes.
     pub fn open(path: &str) -> io::Result<Self> {
-        let port = serialport::new(path, BAUD)
+        for speed in SPEEDS {
+            let mut wire = Self::open_at(path, speed)?;
+            if wire.answers() {
+                return Ok(wire);
+            }
+        }
+        Self::open_at(path, SPEEDS[0])
+    }
+
+    fn open_at(path: &str, speed: u32) -> io::Result<Self> {
+        let port = serialport::new(path, speed)
             .timeout(Duration::from_millis(10))
             .open()
             .map_err(|e| io::Error::other(e.to_string()))?;
         Ok(Self { port })
     }
+
+    /// Ask where the laser head is, which moves nothing, and see whether a report
+    /// comes back. At the wrong speed the engraver hears noise and says nothing, or
+    /// what comes back is noise.
+    fn answers(&mut self) -> bool {
+        if Transport::write(self, b"?").is_err() {
+            return false;
+        }
+        let asked = std::time::Instant::now();
+        let mut heard = Vec::new();
+        let mut buf = [0u8; 256];
+        while asked.elapsed() < ANSWER_WAIT {
+            match Transport::read(self, &mut buf) {
+                Ok(n) => heard.extend_from_slice(&buf[..n]),
+                Err(_) => return false,
+            }
+            if is_report(&heard) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// True when the bytes hold a status report, such as `<Idle|MPos:0.000,0.000,0.000|FS:0,0>`,
+/// or the engraver's greeting.
+fn is_report(heard: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(heard);
+    text.contains("Grbl ")
+        || text.lines().any(|line| {
+            let line = line.trim();
+            line.starts_with('<') && line.ends_with('>') && line.contains('|') && line.is_ascii()
+        })
 }
 
 impl Transport for SerialTransport {
@@ -85,6 +136,23 @@ fn is_candidate(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::is_candidate;
+
+    #[test]
+    fn knows_an_answer_from_noise() {
+        assert!(super::is_report(b"<Idle|MPos:0.000,0.000,0.000|FS:0,0|WCO:0.000,0.000,0.000>\r\n"));
+        assert!(super::is_report(b"\r\nGrbl 1.1f ['$' for help]\r\n"));
+        assert!(super::is_report(b"ok\r\n<Alarm|MPos:1.000,2.000,0.000|FS:0,0>\r\n"));
+        assert!(!super::is_report(b""));
+        assert!(!super::is_report(b"<Idle|MPos:0.0"));
+        assert!(!super::is_report(&[0xfe, 0x00, 0x3c, 0x80, 0xff, 0x3e, 0x0a]));
+        assert!(!super::is_report(b"error:2\r\n"));
+    }
+
+    #[test]
+    fn the_manuals_speed_is_tried_first() {
+        assert_eq!(super::SPEEDS[0], 115_200);
+        assert!(super::SPEEDS.contains(&921_600) && super::SPEEDS.contains(&230_400));
+    }
 
     #[test]
     fn skips_ports_that_are_never_an_engraver() {

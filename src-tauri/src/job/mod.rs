@@ -52,8 +52,8 @@ impl Program {
 const FRAME_SPEED: f64 = 3000.0;
 
 /// Power of the faint dot that can be shown while tracing the outline, in the
-/// controller's S units (0–1000): 1 % of full power. Not checked on a real piece yet;
-/// see Stage 4 of the build plan.
+/// controller's S units (0–1000): 1 % of full power. On the real engraver 3 % was
+/// plainly visible and judged too bright.
 pub const FAINT_DOT_POWER: f64 = 10.0;
 /// The most the faint dot may ever be, whatever asks for it: 3 % of full power.
 pub const FAINT_DOT_LIMIT: f64 = 30.0;

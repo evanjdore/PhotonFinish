@@ -388,6 +388,9 @@ class Work {
       this.prepared = prepared;
       // The size asked for stands unless it had to change to fit.
       if (Math.abs(prepared.width_mm - this.widthMm) > 0.06) this.widthMm = prepared.width_mm;
+      // The shape is that of what will be engraved: with the background taken out,
+      // that is the subject alone.
+      if (prepared.width_mm > 0) this.aspect = prepared.height_mm / prepared.width_mm;
       this.finished = null;
       if (this.step === "Check") this.finished = await this.#queue.then(() => api.finishedLook());
       await this.checkFit();

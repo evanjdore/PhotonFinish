@@ -83,7 +83,52 @@ impl Network {
     }
 }
 
+impl Mask {
+    /// The part of the picture the subject takes up: left, top, right and bottom edges
+    /// as fractions of the picture's width and height. `None` when nothing was kept.
+    pub fn subject_box(&self) -> Option<[f64; 4]> {
+        let (w, h) = (self.width as usize, self.height as usize);
+        let (mut left, mut top, mut right, mut bottom) = (w, h, 0, 0);
+        for y in 0..h {
+            for x in 0..w {
+                if self.away[y * w + x] < 0.5 {
+                    left = left.min(x);
+                    right = right.max(x + 1);
+                    top = top.min(y);
+                    bottom = bottom.max(y + 1);
+                }
+            }
+        }
+        if left >= right || top >= bottom {
+            return None;
+        }
+        // One cell to spare all round: the edge of the subject fades over about that much.
+        let (left, top) = (left.saturating_sub(1), top.saturating_sub(1));
+        let (right, bottom) = ((right + 1).min(w), (bottom + 1).min(h));
+        Some([left as f64 / w as f64, top as f64 / h as f64, right as f64 / w as f64, bottom as f64 / h as f64])
+    }
+}
+
 impl Picture {
+    /// The part of this picture inside a box given as fractions of its width and height
+    /// (left, top, right, bottom), as [`Mask::subject_box`] gives it.
+    pub fn trimmed(&self, [left, top, right, bottom]: [f64; 4]) -> Picture {
+        let x0 = ((left * self.width as f64).floor() as u32).min(self.width - 1);
+        let y0 = ((top * self.height as f64).floor() as u32).min(self.height - 1);
+        let x1 = ((right * self.width as f64).ceil() as u32).clamp(x0 + 1, self.width);
+        let y1 = ((bottom * self.height as f64).ceil() as u32).clamp(y0 + 1, self.height);
+        let mut luma = Vec::with_capacity(((x1 - x0) * (y1 - y0)) as usize);
+        for y in y0..y1 {
+            let row = (y * self.width) as usize;
+            luma.extend_from_slice(&self.luma[row + x0 as usize..row + x1 as usize]);
+        }
+        Picture {
+            width: x1 - x0,
+            height: y1 - y0,
+            luma,
+        }
+    }
+
     /// This picture with its background turned to blank, unburned paper.
     pub fn without(&self, background: &Mask) -> Picture {
         let buffer =
@@ -106,6 +151,26 @@ impl Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trims_to_the_subject() {
+        // The subject fills the middle half across and the lower half down.
+        let mut away = vec![1.0f32; 8 * 8];
+        for y in 4..8 {
+            for x in 2..6 {
+                away[y * 8 + x] = 0.0;
+            }
+        }
+        let mask = Mask { width: 8, height: 8, away };
+        let found = mask.subject_box().unwrap();
+        assert_eq!(found, [1.0 / 8.0, 3.0 / 8.0, 7.0 / 8.0, 1.0]);
+        let picture = Picture { width: 80, height: 40, luma: vec![0.5; 80 * 40] };
+        let trimmed = picture.trimmed(found);
+        assert_eq!((trimmed.width, trimmed.height), (60, 25));
+        assert_eq!(trimmed.luma.len(), 60 * 25);
+        let nothing = Mask { width: 8, height: 8, away: vec![1.0; 64] };
+        assert!(nothing.subject_box().is_none());
+    }
 
     #[test]
     fn a_missing_or_damaged_network_is_refused_politely() {

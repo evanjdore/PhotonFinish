@@ -46,6 +46,9 @@ struct App {
     colours: Mutex<Option<image::RgbImage>>,
     /// The loaded picture's background, once it has been found.
     cutout: Mutex<Option<art::cutout::Mask>>,
+    /// Height divided by width of the picture as last worked out, when taking its
+    /// background out trimmed it to its subject. Sizes typed in follow this shape.
+    trimmed_aspect: Mutex<Option<f64>>,
     /// The subject-finding network, loaded the first time it is needed.
     cutter: std::sync::OnceLock<Option<art::cutout::Network>>,
     /// The picture as it was opened, for drawing it again at another level of detail.
@@ -249,6 +252,7 @@ fn load(state: &App, path: &std::path::Path, name: String) -> Reply<PictureInfo>
         (info, None, Some(picture), Some(colours), Some(std::sync::Arc::new(image)))
     };
     *state.cutout.lock().unwrap() = None;
+    *state.trimmed_aspect.lock().unwrap() = None;
     *state.design.lock().unwrap() = design;
     *state.picture.lock().unwrap() = picture;
     *state.colours.lock().unwrap() = colours;
@@ -372,7 +376,13 @@ fn without_background(app: &AppHandle, state: &App, picture: &Picture) -> Reply<
         let colours = state.colours.lock().unwrap();
         *cutout = Some(network.background(colours.as_ref().ok_or("Choose a picture first.")?)?);
     }
-    Ok(picture.without(cutout.as_ref().expect("found just above")))
+    let cutout = cutout.as_ref().expect("found just above");
+    // Only the subject is engraved, so only the subject is measured and outlined.
+    let kept = picture.without(cutout);
+    Ok(match cutout.subject_box() {
+        Some(found) => kept.trimmed(found),
+        None => kept,
+    })
 }
 
 /// The pencil drawing of the loaded picture at one level of detail. Drawing takes a
@@ -432,7 +442,6 @@ fn prepare(app: AppHandle, state: State<App>, job: Job) -> Reply<Prepared> {
             return Err("This design is made of fine lines, so it can only be engraved as an outline.".into());
         }
     }
-    // The size always follows the picture as it was opened, whatever the style.
     let original = state.picture.lock().unwrap().clone();
     // A sketch stands in for the photograph and is then engraved the same way.
     let picture = if design.is_some() {
@@ -447,10 +456,15 @@ fn prepare(app: AppHandle, state: State<App>, job: Job) -> Reply<Prepared> {
         Some(picture) if appearance.remove_background => Some(without_background(&app, &state, &picture)?),
         other => other,
     };
-    let aspect = match (&design, &original) {
-        (Some(design), _) => design.aspect(),
-        (None, Some(picture)) => picture.aspect(),
-        (None, None) => return Err("Choose a picture first.".into()),
+    // The size follows the picture as it was opened, whatever the style, unless taking
+    // the background out left only its subject.
+    let trimmed = picture.as_ref().filter(|_| appearance.remove_background).map(|picture| picture.aspect());
+    *state.trimmed_aspect.lock().unwrap() = trimmed;
+    let aspect = match (&design, trimmed, &original) {
+        (Some(design), _, _) => design.aspect(),
+        (None, Some(trimmed), _) => trimmed,
+        (None, None, Some(picture)) => picture.aspect(),
+        (None, None, None) => return Err("Choose a picture first.".into()),
     };
     let at_size = |columns: u32, rows: u32| match (&design, &picture) {
         (Some(design), _) => design.picture(columns, rows),
@@ -567,10 +581,12 @@ fn finished_look(state: State<App>) -> Reply<String> {
 /// proportions and what fits on the engraver.
 #[tauri::command]
 fn size_from(state: State<App>, side: choices::Side, typed_mm: f64, material: String, module: Module, advanced: Option<Advanced>) -> Reply<choices::Sized> {
-    let aspect = match (state.design.lock().unwrap().as_ref(), state.picture.lock().unwrap().as_ref()) {
-        (Some(design), _) => design.aspect(),
-        (None, Some(picture)) => picture.aspect(),
-        (None, None) => return Err("Choose a picture first.".into()),
+    let trimmed = *state.trimmed_aspect.lock().unwrap();
+    let aspect = match (state.design.lock().unwrap().as_ref(), trimmed, state.picture.lock().unwrap().as_ref()) {
+        (Some(design), _, _) => design.aspect(),
+        (None, Some(trimmed), _) => trimmed,
+        (None, None, Some(picture)) => picture.aspect(),
+        (None, None, None) => return Err("Choose a picture first.".into()),
     };
     // Before a material is chosen, allow for the longest run-up any material needs.
     let settings = match materials::find(&material) {
