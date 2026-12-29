@@ -1,14 +1,14 @@
-<p align="center"><img src="docs/images/logo-readme.png" alt="Photon Finish" width="480"></p>
+<p align="center"><img src="docs/images/logo-readme.png" alt="PhotonFinish" width="480"></p>
 
-# Photon Finish
+# PhotonFinish
 
 A simple, friendly program for engraving pictures with a **Comgrow Comgo Z1** laser engraver. Engravers that use the Grbl control language are likely to work, but have not been tested yet (for example the Creality Falcon, Ortur Laser Master, Atomstack A5 and Sculpfun S9).
 
 My grandmother got this laser engraver last year, but the available programs were to complicated for her to use it. I made this program so that it makes the process simpler and with a nicer GUI.
 
-Photon Finish is for people who want to engrave a photo or a logo without learning laser software. It asks one plain question at a time, shows you what the result will look like, and takes the laser's speed and power from the Comgo Z1 manual so there are no numbers to know. It runs on Mac and on Windows 10 or 11.
+PhotonFinish is for people who want to engrave a photo or a logo without learning laser software. It asks one plain question at a time, shows you what the result will look like, and takes the laser's speed and power from the Comgo Z1 manual so there are no numbers to know. It runs on Mac and on Windows 10 or 11.
 
-> **Status: early.** Photon Finish has connected to, moved and engraved wood with one real Comgo Z1, from a Mac. The settings for the other materials have not been tried on a real piece, and the Windows version has not yet been run on a real Windows computer. Try a scrap piece first, and never leave the engraver running unattended.
+> **Status: early.** PhotonFinish has connected to, moved and engraved wood with one real Comgo Z1, from a Mac. The settings for the other materials have not been tried on a real piece, and the Windows version has not yet been run on a real Windows computer. Try a scrap piece first, and never leave the engraver running unattended.
 
 ![The Style step, showing a photo of a pigeon as four previews on wood: Photo, Sketch, Bold and Outline](docs/images/style.jpg)
 
@@ -31,7 +31,7 @@ Photon Finish is for people who want to engrave a photo or a logo without learni
 
 ## Other engravers
 
-Photon Finish was built for, and has only been tested on, the Comgrow Comgo Z1. It is **likely to work with other engravers that use the same control language, Grbl**, which most open-frame diode laser engravers do (anything that works with LaserGRBL is a candidate). **None of them has been tested.**
+PhotonFinish was built for, and has only been tested on, the Comgrow Comgo Z1. It is **likely to work with other engravers that use the same control language, Grbl**, which most open-frame diode laser engravers do (anything that works with LaserGRBL is a candidate). **None of them has been tested.**
 
 Likely to work, but untested. These are about the same size as the Comgo Z1:
 
@@ -44,7 +44,7 @@ Likely to work, but untested. These are about the same size as the Comgo Z1:
 | Longer | Ray5 |
 | TwoTrees | TTS-55, TTS-10 |
 
-Smaller engravers, such as the Ortur Aufero Laser 1 and 2, NEJE Master 2 and 2S, TwoTrees TT-5.5S and other 300 × 300 mm frames: check that the working area Photon Finish shows matches the engraver before moving the laser head.
+Smaller engravers, such as the Ortur Aufero Laser 1 and 2, NEJE Master 2 and 2S, TwoTrees TT-5.5S and other 300 × 300 mm frames: check that the working area PhotonFinish shows matches the engraver before moving the laser head.
 
 Less certain: the xTool D1 and D1 Pro, which accept Grbl-style instructions but have quirks of their own.
 
@@ -69,16 +69,16 @@ Download one file from the [newest release](https://github.com/evanjdore/PhotonF
 ### Mac
 
 1. Download the file ending in `.dmg`. One file works on both Apple silicon and Intel Macs.
-2. Open it, and drag **Photon Finish** onto the **Applications** folder in the window that appears.
-3. Open **Applications** (or Launchpad) and open Photon Finish. The first time, the Mac refuses and says it cannot check the app. Close that warning.
-4. Open **System Settings → Privacy & Security**, scroll down to the line about Photon Finish and press **Open Anyway**. This is needed once; after that it opens like any other app and stays in Applications.
+2. Open it, and drag **PhotonFinish** onto the **Applications** folder in the window that appears.
+3. Open **Applications** (or Launchpad) and open PhotonFinish. The first time, the Mac refuses and says it cannot check the app. Close that warning.
+4. Open **System Settings → Privacy & Security**, scroll down to the line about PhotonFinish and press **Open Anyway**. This is needed once; after that it opens like any other app and stays in Applications.
 
 ### Windows 10 or 11
 
 1. Download the file ending in `-setup.exe`.
 2. Open it. If a blue "Windows protected your PC" box appears, press **More info**, then **Run anyway**.
 3. Press **Next**, **Install**, then **Finish**. No administrator password is needed.
-4. Open Photon Finish from the new **icon on the desktop**, or from the Start menu.
+4. Open PhotonFinish from the new **icon on the desktop**, or from the Start menu.
 
 The installers are not signed, which is why both systems warn you the first time. On Windows the engraver may also need a USB driver before the computer can see it; Windows usually fetches it by itself. This has not been checked yet.
 
@@ -106,7 +106,7 @@ A laser engraver can start fires and damage eyesight.
 - Never leave the engraver running on its own.
 - Use it in a well-ventilated room.
 
-Photon Finish helps where it can: Start stays switched off until you confirm your goggles are on, the edge of the picture is traced with the laser off unless you ask for the faint dot, an engraving that would leave the working area is refused, and any alarm, error or lost connection stops the engraving with the laser off.
+PhotonFinish helps where it can: Start stays switched off until you confirm your goggles are on, the edge of the picture is traced with the laser off unless you ask for the faint dot, an engraving that would leave the working area is refused, and any alarm, error or lost connection stops the engraving with the laser off.
 
 ## Building from source
 
