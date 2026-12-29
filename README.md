@@ -12,7 +12,7 @@ Photon Finish is for people who want to engrave a photo or a logo without learni
 
 ![The Style step, showing a photo of a pigeon as four previews on wood: Photo, Sketch, Bold and Outline](docs/images/style.jpg)
 
-![The Check step, showing how the engraving should look when finished beside a summary of every choice](docs/images/check.jpg)
+![The Place step, showing a 3D drawing of the engraver with an orange patch on its bed where the picture will go, beside the buttons for moving the laser](docs/images/place.jpg)
 
 ## What it does
 
