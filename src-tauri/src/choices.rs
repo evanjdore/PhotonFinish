@@ -188,15 +188,17 @@ pub struct Limits {
 const SMALLEST_MM: f64 = 10.0;
 
 impl Limits {
-    /// The widths that fit a square bed `bed_mm` across, for a picture whose height is
-    /// `aspect` times its width. Room is left for the run-up at each end of a sweep,
-    /// which is side to side or front to back depending on the sweep.
-    pub fn on_bed(bed_mm: f64, aspect: f64, settings: &raster::Settings) -> Limits {
+    /// The widths that fit a bed `bed_mm` (across, front to back), for a picture whose
+    /// height is `aspect` times its width. Room is left for the run-up at each end of a
+    /// sweep, which is side to side or front to back depending on the sweep.
+    pub fn on_bed(bed_mm: (f64, f64), aspect: f64, settings: &raster::Settings) -> Limits {
+        let (across, deep) = bed_mm;
         let run_up = 2.0 * settings.overscan_mm();
         let widest = match settings.sweep {
-            Sweep::Across => (bed_mm - run_up).min(bed_mm / aspect),
-            Sweep::UpAndDown => bed_mm.min((bed_mm - run_up) / aspect),
-        };
+            Sweep::Across => (across - run_up).min(deep / aspect),
+            Sweep::UpAndDown => across.min((deep - run_up) / aspect),
+        }
+        .max(1.0);
         Limits {
             smallest_mm: SMALLEST_MM.min(widest),
             widest_mm: widest,
@@ -299,7 +301,7 @@ mod tests {
     }
 
     fn limits(aspect: f64) -> Limits {
-        Limits::on_bed(400.0, aspect, &raster::Settings::recommended(3000.0, 600.0))
+        Limits::on_bed((400.0, 400.0), aspect, &raster::Settings::recommended(3000.0, 600.0))
     }
 
     #[test]
@@ -350,10 +352,13 @@ mod tests {
         let across = raster::Settings::recommended(6000.0, 600.0);
         let up_and_down = raster::Settings { sweep: Sweep::UpAndDown, ..across };
         let run_up = 2.0 * across.overscan_mm();
-        assert_eq!(Limits::on_bed(400.0, 1.0, &across).widest_mm, 400.0 - run_up);
-        assert_eq!(Limits::on_bed(400.0, 1.0, &up_and_down).widest_mm, 400.0 - run_up);
+        assert_eq!(Limits::on_bed((400.0, 400.0), 1.0, &across).widest_mm, 400.0 - run_up);
+        assert_eq!(Limits::on_bed((400.0, 400.0), 1.0, &up_and_down).widest_mm, 400.0 - run_up);
         // A wide picture swept up and down can use the full width of the bed.
-        assert_eq!(Limits::on_bed(400.0, 0.5, &up_and_down).widest_mm, 400.0);
-        assert_eq!(Limits::on_bed(400.0, 0.5, &across).widest_mm, 400.0 - run_up);
+        assert_eq!(Limits::on_bed((400.0, 400.0), 0.5, &up_and_down).widest_mm, 400.0);
+        assert_eq!(Limits::on_bed((400.0, 400.0), 0.5, &across).widest_mm, 400.0 - run_up);
+        // A bed that is not square: a square picture is held by the shorter side.
+        assert_eq!(Limits::on_bed((300.0, 200.0), 1.0, &across).widest_mm, 200.0);
+        assert_eq!(Limits::on_bed((200.0, 300.0), 1.0, &across).widest_mm, 200.0 - run_up);
     }
 }

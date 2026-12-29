@@ -49,6 +49,8 @@ export interface Snapshot {
   bed: { min_x: number; max_x: number; min_y: number; max_y: number } | null;
   /** The laser is burning right now. */
   laser_on: boolean;
+  /** How far the head can travel, millimetres, once the engraver has said or someone typed it. */
+  area: { width_mm: number; depth_mm: number; reported: [number, number] | null; typed: boolean } | null;
 }
 
 /** How the picture should look. Which of these matter depends on the style. */
@@ -194,6 +196,7 @@ export const api = {
   openProject: (path: string) => invoke<Opened>("open_project", { path }),
   recordBurn: (minutes: number, finished: boolean) => invoke<void>("record_burn", { minutes, finished }),
   jog: (dx: number, dy: number) => invoke<void>("jog", { dx, dy }),
+  setWorkingArea: (widthMm: number | null, depthMm: number | null) => invoke<void>("set_working_area", { widthMm, depthMm }),
   jogCancel: () => invoke<void>("jog_cancel"),
   home: () => invoke<void>("home"),
   moveTo: (x: number, y: number) => invoke<void>("move_to", { x, y }),

@@ -3,6 +3,7 @@
   // drawn in CAD (static/models/comgo-z1.fbx), in millimetres with z pointing up, and
   // split into three groups: the head, the gantry beam it rides on, and the frame.
   import { onMount } from "svelte";
+  import { work } from "./work.svelte";
 
   let {
     across = null,
@@ -33,9 +34,20 @@
   let failed = $state(false);
   let loaded = $state(false);
   // Read by the drawing loop, which runs outside Svelte.
-  let target: { across: number | null; back: number | null; laserOn: boolean; outline: typeof outline } = { across: null, back: null, laserOn: false, outline: null };
+  let target: { across: number | null; back: number | null; laserOn: boolean; outline: typeof outline; wide: number; deep: number } = {
+    across: null,
+    back: null,
+    laserOn: false,
+    outline: null,
+    wide: 1,
+    deep: 1,
+  };
   $effect(() => {
-    target = { across, back, laserOn, outline };
+    // The model is the Comgo Z1, which is square. For an engraver that is not, it is
+    // stretched to the shape of that engraver's working area, the longer side as drawn.
+    const area = work.machine?.area;
+    const longest = area ? Math.max(area.width_mm, area.depth_mm) : 1;
+    target = { across, back, laserOn, outline, wide: area ? area.width_mm / longest : 1, deep: area ? area.depth_mm / longest : 1 };
   });
 
   onMount(() => {
@@ -176,6 +188,9 @@
         // The head slides along the beam; the beam carries it front to back.
         if (head) head.position.set(at.x, at.y, 0);
         if (gantry) gantry.position.set(0, at.y, 0);
+        // Keep the middle of the engraver where the camera looks while it changes shape.
+        machine.scale.set(target.wide, target.deep, 1);
+        machine.position.set(287.5 * (1 - target.wide), 0, -287.5 * (1 - target.deep));
         const shape = target.outline;
         edge.visible = !!shape;
         if (shape) {

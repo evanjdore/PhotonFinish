@@ -14,6 +14,7 @@ export const PICTURE_TYPES = ["jpg", "jpeg", "png", "bmp", "gif", "webp"];
 const MODULE_KEY = "photon-finish.module";
 const BACKGROUND_KEY = "photon-finish.background";
 const UNIT_KEY = "photon-finish.unit";
+const AREA_KEY = "photon-finish.working-area";
 
 export interface StyleChoice {
   id: Style;
@@ -165,6 +166,38 @@ class Work {
     const job = this.job;
     return job && job.total > 0 ? job.done / job.total : 0;
   }
+  #areaRecalled = false;
+  /** What a typed working area is remembered under: this engraver, as far as it can be told apart. */
+  get #areaKey() {
+    const reported = this.machine?.area?.reported;
+    return reported ? `${AREA_KEY}:${this.version}:${reported[0]}x${reported[1]}` : null;
+  }
+
+  /** Once a real engraver has said how far it travels, use the size typed for it before. */
+  #recallWorkingArea() {
+    if (this.#areaRecalled || this.practice || !this.#areaKey) return;
+    this.#areaRecalled = true;
+    const [width, depth] = (localStorage.getItem(this.#areaKey) ?? "").split("x").map(Number);
+    if (width > 0 && depth > 0) api.setWorkingArea(width, depth).then(() => this.refresh(), this.say);
+  }
+
+  /** Use a typed working area, or what the engraver reports when given nothing. */
+  async setWorkingArea(widthMm: number | null, depthMm: number | null) {
+    try {
+      const key = this.#areaKey;
+      await api.setWorkingArea(widthMm, depthMm);
+      if (key && widthMm && depthMm) localStorage.setItem(key, `${widthMm}x${depthMm}`);
+      else if (key) localStorage.removeItem(key);
+      // Where the picture's middle was parked belongs to the old area.
+      this.parked = null;
+      await this.refresh();
+      return true;
+    } catch (error) {
+      this.say(error);
+      return false;
+    }
+  }
+
   /** Where the head is on the bed, each from 0 to 1, once the engraver knows. */
   get headAt() {
     const bed = this.machine?.bed;
@@ -548,6 +581,7 @@ class Work {
       case "connected":
         this.link = "connected";
         this.version = event.version;
+        this.#areaRecalled = false;
         break;
       case "status": {
         const wasReady = this.ready;
@@ -559,7 +593,9 @@ class Work {
           needs_home: event.needs_home,
           bed: event.bed,
           laser_on: event.laser_on,
+          area: event.area,
         };
+        this.#recallWorkingArea();
         if (event.job?.kind === "burn") this.#elapsedSecs = event.job.elapsed_secs;
         // Once the engraver has lost its place, positions measured from it mean nothing.
         if (event.needs_home) {

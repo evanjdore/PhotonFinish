@@ -22,6 +22,7 @@ Photon Finish is for people who want to engrave a photo or a logo without learni
 - **Size typed in cm or inches**, always in the picture's own proportions. With the background removed, the size is that of the subject alone.
 - **Finds the engraver by itself.** Plug it in and switch it on; there is no connection speed or port to choose.
 - **Ten materials**, from wood and leather to glass and stainless steel, for the 5 watt and 10 watt lasers.
+- **Reads the working area from the engraver**, and lets you correct it if the engraver reports it wrongly.
 - **A 3D view of the engraver** that shows where the picture will go, and traces its edge before you start, with the laser off or as a faint dot.
 - **A preview of the finished look** worked out from the settings in use.
 - **Saved projects** (`.photon` files) that keep a picture and all its choices for next time.
@@ -43,7 +44,7 @@ Likely to work, but untested. These are about the same size as the Comgo Z1:
 | Longer | Ray5 |
 | TwoTrees | TTS-55, TTS-10 |
 
-Use with care, because their working area is smaller than Photon Finish assumes: Ortur Aufero Laser 1 and 2, NEJE Master 2 and 2S, TwoTrees TT-5.5S and other 300 × 300 mm frames.
+Smaller engravers, such as the Ortur Aufero Laser 1 and 2, NEJE Master 2 and 2S, TwoTrees TT-5.5S and other 300 × 300 mm frames: check that the working area Photon Finish shows matches the engraver before moving the laser head.
 
 Less certain: the xTool D1 and D1 Pro, which accept Grbl-style instructions but have quirks of their own.
 
@@ -51,7 +52,7 @@ This list comes from which engravers are known to use Grbl, not from trying them
 
 If you try it on another engraver, keep in mind what it currently assumes:
 
-- a working area of 400 × 400 mm (15.7 × 15.7 in). On an engraver with a smaller bed, the laser head could be sent past the edge;
+- the working area the engraver itself reports (Grbl settings `$130` and `$131`). Many engravers report it wrongly from the factory, so check the "Working area" line on the Place step and press **Change** to type the real size if it is off;
 - that the engraver's full power is the value 1000 (Grbl setting `$30=1000`);
 - speed and power for each material taken from the Comgo Z1 manual for its 5 watt and 10 watt lasers. Test on a scrap piece and adjust in Engraver settings.
 

@@ -83,6 +83,24 @@ pub struct Snapshot {
     pub bed: Option<Bed>,
     /// The laser is burning right now.
     pub laser_on: bool,
+    /// How far the head can travel, once the engraver has said or someone has typed it.
+    pub area: Option<Area>,
+}
+
+/// How far the laser head can travel across and front to back, millimetres.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Area {
+    pub width_mm: f64,
+    pub depth_mm: f64,
+    /// What the engraver itself reports (`$130`, `$131`), when it has.
+    pub reported: Option<(f64, f64)>,
+    /// The size in use was typed in by a person rather than read from the engraver.
+    pub typed: bool,
+}
+
+impl Area {
+    /// The smallest and largest travel that may be typed, millimetres.
+    pub const TYPED_RANGE: std::ops::RangeInclusive<f64> = 50.0..=2000.0;
 }
 
 /// The area the head can reach, in machine coordinates, millimetres.

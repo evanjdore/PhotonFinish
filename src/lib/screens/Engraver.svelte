@@ -2,6 +2,7 @@
   // The engraver on its own: what it is doing, and moving its head by hand.
   import EngraverControls from "../EngraverControls.svelte";
   import Machine3D from "../Machine3D.svelte";
+  import WorkingArea from "../WorkingArea.svelte";
   import { work } from "../work.svelte";
 
   const headAt = $derived(work.headAt);
@@ -18,7 +19,7 @@
         <dt>Connected</dt>
         <dd>{work.practice ? "Practice mode, with no engraver" : `Through ${work.portName}`}{work.version ? ` · ${work.version}` : ""}</dd>
         <dt>Working area</dt>
-        <dd>{headAt ? `${(headAt.widthMm / 10).toFixed(0)} × ${(headAt.depthMm / 10).toFixed(0)} cm (${(headAt.widthMm / 25.4).toFixed(1)} × ${(headAt.depthMm / 25.4).toFixed(1)} in)` : "Known after Home"}</dd>
+        <dd><WorkingArea /></dd>
         <dt>Position</dt>
         <dd class="numbers">{work.position ? `X ${work.position.x.toFixed(1)} mm · Y ${work.position.y.toFixed(1)} mm` : "Not known yet"}</dd>
         <dt></dt>

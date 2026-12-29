@@ -140,6 +140,17 @@ type Reply<T> = Result<T, String>;
 const NOT_CONNECTED: &str = "The engraver is not connected.";
 
 impl App {
+    /// How far the head can travel (across, front to back): what the connected
+    /// engraver reports or someone typed, else the Comgo Z1's.
+    fn bed_mm(&self) -> (f64, f64) {
+        self.link
+            .lock()
+            .unwrap()
+            .as_ref()
+            .and_then(|link| link.area())
+            .map_or((BED_MM, BED_MM), |area| (area.width_mm, area.depth_mm))
+    }
+
     fn with_link<T>(&self, action: impl FnOnce(&Controller) -> T) -> Reply<T> {
         match self.link.lock().unwrap().as_ref() {
             Some(link) if link.is_connected() || link.snapshot().state == MachineState::Connecting => Ok(action(link)),
@@ -477,7 +488,7 @@ fn prepare(app: AppHandle, state: State<App>, job: Job) -> Reply<Prepared> {
     let settings = resolved.raster();
 
     // Leave room on the bed for the run-up at each end of a sweep, and for tall pictures.
-    let limits = Limits::on_bed(BED_MM, aspect, &settings);
+    let limits = Limits::on_bed(state.bed_mm(), aspect, &settings);
     let width_mm = if width_mm.is_finite() { width_mm } else { limits.smallest_mm };
     let width_mm = width_mm.clamp(limits.smallest_mm, limits.widest_mm);
     let columns = (width_mm / DOT_MM).round().max(1.0) as u32;
@@ -596,7 +607,26 @@ fn size_from(state: State<App>, side: choices::Side, typed_mm: f64, material: St
     if !typed_mm.is_finite() {
         return Err("That is not a size.".into());
     }
-    Ok(choices::size_from(side, typed_mm, aspect, Limits::on_bed(BED_MM, aspect, &settings)))
+    Ok(choices::size_from(side, typed_mm, aspect, Limits::on_bed(state.bed_mm(), aspect, &settings)))
+}
+
+/// Use a typed working area in place of what the engraver reports, or go back to what
+/// it reports when no size is given.
+#[tauri::command]
+fn set_working_area(state: State<App>, width_mm: Option<f64>, depth_mm: Option<f64>) -> Reply<()> {
+    let typed = match (width_mm, depth_mm) {
+        (Some(width), Some(depth)) => {
+            let range = machine::Area::TYPED_RANGE;
+            if !(range.contains(&width) && range.contains(&depth)) {
+                return Err("That is not a size an engraver can be. Type each side in full, between 5 cm and 2 meters.".into());
+            }
+            Some((width, depth))
+        }
+        _ => None,
+    };
+    *state.jog_target.lock().unwrap() = None;
+    *state.parked.lock().unwrap() = None;
+    state.with_link(|link| link.set_travel(typed))
 }
 
 /// Move the head by a distance in millimetres.
@@ -953,6 +983,7 @@ pub fn run() {
         .manage(App::default())
         .invoke_handler(tauri::generate_handler![
             list_ports,
+            set_working_area,
             list_materials,
             connect,
             disconnect,

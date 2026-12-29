@@ -4,6 +4,7 @@
   import { api } from "../api";
   import EngraverControls from "../EngraverControls.svelte";
   import Machine3D from "../Machine3D.svelte";
+  import WorkingArea from "../WorkingArea.svelte";
   import { work } from "../work.svelte";
 
   // The faint dot is asked for afresh every time this screen is opened: neither it nor
@@ -29,6 +30,9 @@
         <span class="numbers">X {work.position.x.toFixed(1)} mm · Y {work.position.y.toFixed(1)} mm</span> · the picture is centered on the laser head, inside the orange outline
       {/if}
     </p>
+    {#if work.link === "connected" && work.machine?.area}
+      <div class="hint" style:text-align="center">Working area: <WorkingArea /></div>
+    {/if}
   </div>
   <div class="panel">
     {#if work.link !== "connected"}

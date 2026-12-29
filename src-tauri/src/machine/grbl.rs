@@ -10,7 +10,7 @@
 
 use super::messages;
 use super::transport::Transport;
-use super::{Bed, Event, JobKind, JobProgress, MachineState, Snapshot};
+use super::{Area, Bed, Event, JobKind, JobProgress, MachineState, Snapshot};
 use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -53,6 +53,8 @@ struct Shared {
     settings: HashMap<u32, f64>,
     /// Where the head came to rest after it last found its home corner.
     home: Option<(f64, f64)>,
+    /// Travel typed in by a person, used in place of what the board reports.
+    travel: Option<(f64, f64)>,
     log: VecDeque<String>,
 }
 
@@ -76,10 +78,12 @@ impl Controller {
                 needs_home: false,
                 bed: None,
                 laser_on: false,
+                area: None,
             },
             connected: false,
             settings: HashMap::new(),
             home: None,
+            travel: None,
             log: VecDeque::new(),
         }));
         let worker = Worker {
@@ -137,7 +141,19 @@ impl Controller {
     /// The area the head can reach, known once the engraver has found its home corner.
     pub fn bed(&self) -> Option<Bed> {
         let shared = self.shared.lock().unwrap();
-        bed_from(shared.home?, &shared.settings)
+        bed_from(shared.home?, &shared.settings, shared.travel)
+    }
+
+    /// How far the head can travel, as typed or as the engraver reports.
+    pub fn area(&self) -> Option<Area> {
+        let shared = self.shared.lock().unwrap();
+        area_from(&shared.settings, shared.travel)
+    }
+
+    /// Use a typed travel (width, depth) in place of what the engraver reports, or go
+    /// back to what it reports with `None`. Shown from the next status report on.
+    pub fn set_travel(&self, travel: Option<(f64, f64)>) {
+        self.shared.lock().unwrap().travel = travel;
     }
 
     /// The recent raw conversation, for the hidden troubleshooting view.
@@ -254,7 +270,7 @@ struct Worker {
 }
 
 /// The bed, from where the head rests after homing and the board's settings.
-fn bed_from(home: (f64, f64), settings: &HashMap<u32, f64>) -> Option<Bed> {
+fn bed_from(home: (f64, f64), settings: &HashMap<u32, f64>, typed: Option<(f64, f64)>) -> Option<Bed> {
     let setting = |number: u32| settings.get(&number).copied();
     // Bit 0 of `$23` is the x axis and bit 1 the y axis; a set bit means that axis
     // moves toward smaller numbers to find its switch.
@@ -262,9 +278,25 @@ fn bed_from(home: (f64, f64), settings: &HashMap<u32, f64>) -> Option<Bed> {
     Some(Bed::from_home(
         home,
         (mask & 1 != 0, mask & 2 != 0),
-        (setting(130).unwrap_or(DEFAULT_TRAVEL), setting(131).unwrap_or(DEFAULT_TRAVEL)),
+        typed.unwrap_or((setting(130).unwrap_or(DEFAULT_TRAVEL), setting(131).unwrap_or(DEFAULT_TRAVEL))),
         setting(27).unwrap_or(0.0),
     ))
+}
+
+/// The travel in use: what was typed, else what the board reports. `None` until one
+/// of the two is known.
+fn area_from(settings: &HashMap<u32, f64>, typed: Option<(f64, f64)>) -> Option<Area> {
+    let reported = match (settings.get(&130), settings.get(&131)) {
+        (Some(&x), Some(&y)) if x > 0.0 && y > 0.0 => Some((x, y)),
+        _ => None,
+    };
+    let (width_mm, depth_mm) = typed.or(reported)?;
+    Some(Area {
+        width_mm,
+        depth_mm,
+        reported,
+        typed: typed.is_some(),
+    })
 }
 
 impl Worker {
@@ -433,7 +465,7 @@ impl Worker {
             {
                 self.shared.lock().unwrap().settings.insert(number, value);
                 // Whether the engraver can home decides what the screen asks for.
-                if number == 22 {
+                if number == 22 || number == 131 {
                     self.publish();
                 }
             }
@@ -603,15 +635,17 @@ impl Worker {
     }
 
     fn publish(&mut self) {
-        let (can_home, bed) = {
+        let (can_home, bed, area) = {
             let shared = self.shared.lock().unwrap();
             (
                 shared.settings.get(&22).is_some_and(|&v| v != 0.0),
-                self.home.and_then(|home| bed_from(home, &shared.settings)),
+                self.home.and_then(|home| bed_from(home, &shared.settings, shared.travel)),
+                area_from(&shared.settings, shared.travel),
             )
         };
         let snapshot = Snapshot {
             bed,
+            area,
             // Power is only real while the head is moving through a burn.
             laser_on: self.laser_power > 0.0 && self.state == MachineState::Run,
             needs_home: can_home && self.home.is_none(),
@@ -935,6 +969,20 @@ mod tests {
         rig.sim.trip_alarm(1);
         rig.wait_for("the alarm", |e| matches!(e, Event::Status(s) if s.state == MachineState::Alarm && s.needs_home));
         assert_eq!(rig.controller.bed(), None);
+    }
+
+    #[test]
+    fn a_typed_working_area_replaces_what_the_engraver_reports() {
+        let settings: HashMap<u32, f64> = [(130, 400.0), (131, 400.0), (27, 1.0), (23, 3.0)].into();
+        let reported = area_from(&settings, None).unwrap();
+        assert_eq!((reported.width_mm, reported.depth_mm, reported.typed), (400.0, 400.0, false));
+        let typed = area_from(&settings, Some((300.0, 200.0))).unwrap();
+        assert_eq!((typed.width_mm, typed.depth_mm, typed.typed), (300.0, 200.0, true));
+        assert_eq!(typed.reported, Some((400.0, 400.0)));
+        let bed = bed_from((0.0, 0.0), &settings, Some((300.0, 200.0))).unwrap();
+        assert_eq!((bed.width(), bed.height()), (299.0, 199.0));
+        // Nothing is known before the engraver has listed its settings.
+        assert!(area_from(&HashMap::new(), None).is_none());
     }
 
     #[test]
