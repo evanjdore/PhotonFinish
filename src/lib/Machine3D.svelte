@@ -140,8 +140,7 @@
       let first = true;
       let last = performance.now();
       let frame = 0;
-      const draw = (now: number) => {
-        frame = requestAnimationFrame(draw);
+      const paint = (now: number) => {
         const ease = Math.min(1, ((now - last) / 1000) * 9);
         last = now;
         if (target.across !== null && target.back !== null) {
@@ -163,10 +162,22 @@
         controls.update();
         renderer.render(scene, camera);
       };
+      const draw = (now: number) => {
+        frame = requestAnimationFrame(draw);
+        paint(now);
+      };
+      // Draw once straight away, then keep in step with the screen.
+      paint(last);
       frame = requestAnimationFrame(draw);
+      // Some windows stop sending frames while they are covered; keep the picture current anyway.
+      const fallback = setInterval(() => {
+        const now = performance.now();
+        if (now - last > 400) paint(now);
+      }, 500);
 
       stop = () => {
         cancelAnimationFrame(frame);
+        clearInterval(fallback);
         watcher.disconnect();
         controls.dispose();
         renderer.dispose();

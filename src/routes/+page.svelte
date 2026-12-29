@@ -133,6 +133,33 @@
     const tidy = (value: number) => (Math.abs(value) < 0.05 ? 0 : value);
     return { x: tidy(machine.x - from.x), y: tidy(machine.y - from.y) };
   });
+  /** Where positions are measured from, in the engraver's own numbers. */
+  const origin = $derived(setHome ?? (machine?.bed ? { x: machine.bed.min_x, y: machine.bed.min_y } : { x: 0, y: 0 }));
+  let goX = $state<number | null>(null);
+  let goY = $state<number | null>(null);
+  let goProblem = $state("");
+  function goToTyped() {
+    goProblem = "";
+    const bed = machine?.bed;
+    if (goX == null || goY == null || !Number.isFinite(goX) || !Number.isFinite(goY)) {
+      goProblem = "Type a number in both boxes first.";
+      return;
+    }
+    const x = origin.x + goX;
+    const y = origin.y + goY;
+    if (bed && (x < bed.min_x - 0.05 || x > bed.max_x + 0.05 || y < bed.min_y - 0.05 || y > bed.max_y + 0.05)) {
+      const whole = (value: number) => Math.round(value * 10) / 10;
+      goProblem = `Out of reach. X can be from ${whole(bed.min_x - origin.x)} to ${whole(bed.max_x - origin.x)}, and Y from ${whole(bed.min_y - origin.y)} to ${whole(bed.max_y - origin.y)}.`;
+      return;
+    }
+    act(() => api.moveTo(x, y))();
+  }
+  function goToMiddle() {
+    goProblem = "";
+    const bed = machine?.bed;
+    if (!bed) return;
+    act(() => api.moveTo((bed.min_x + bed.max_x) / 2, (bed.min_y + bed.max_y) / 2))();
+  }
   const condition = $derived.by(() => {
     if (link !== "connected") return link === "connecting" ? "Connecting…" : "Not connected";
     if (burning) return job?.paused ? "Engraving, paused" : "Engraving";
@@ -441,11 +468,26 @@
             {:else if locked}
               <button class="big" onclick={act(api.unlock)}>Unlock the engraver</button>
             {/if}
-            <div class="pad small" aria-label="Move the laser head">
-              <button class="arrow up" onclick={nudge(0, 1)} disabled={!ready} aria-label="Move back">▲</button>
-              <button class="arrow left" onclick={nudge(-1, 0)} disabled={!ready} aria-label="Move left">◀</button>
-              <button class="arrow right" onclick={nudge(1, 0)} disabled={!ready} aria-label="Move right">▶</button>
-              <button class="arrow down" onclick={nudge(0, -1)} disabled={!ready} aria-label="Move forward">▼</button>
+            <div class="moves">
+              <div class="pad small" aria-label="Move the laser head">
+                <button class="arrow up" onclick={nudge(0, 1)} disabled={!ready} aria-label="Move back">▲</button>
+                <button class="arrow left" onclick={nudge(-1, 0)} disabled={!ready} aria-label="Move left">◀</button>
+                <button class="arrow right" onclick={nudge(1, 0)} disabled={!ready} aria-label="Move right">▶</button>
+                <button class="arrow down" onclick={nudge(0, -1)} disabled={!ready} aria-label="Move forward">▼</button>
+              </div>
+              <form class="goto" onsubmit={(event) => { event.preventDefault(); goToTyped(); }}>
+                <button type="button" class="big" onclick={goToMiddle} disabled={!ready || !machine?.bed} title="Send the laser head to the middle of the working area">Go to the middle</button>
+                {#if goProblem}
+                  <span class="hint problem" role="alert">{goProblem}</span>
+                {:else}
+                  <span class="hint">Or go to a position, in mm:</span>
+                {/if}
+                <div class="boxes">
+                  <label>X <input type="number" step="any" inputmode="decimal" bind:value={goX} disabled={!ready} /></label>
+                  <label>Y <input type="number" step="any" inputmode="decimal" bind:value={goY} disabled={!ready} /></label>
+                  <button class="big" type="submit" disabled={!ready}>Go</button>
+                </div>
+              </form>
             </div>
             <div class="chips centre-row" aria-label="How far each press moves">
               {#each [{ mm: 1, name: "Tiny steps" }, { mm: 10, name: "Small steps" }, { mm: 50, name: "Big steps" }] as size}
@@ -1006,9 +1048,55 @@
     justify-content: center;
     margin: 0.4rem 0;
   }
+  .hint.problem {
+    color: #b42318;
+    font-weight: 600;
+  }
+  .moves {
+    display: flex;
+    align-items: center;
+    gap: 1.4rem;
+  }
+  .goto {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+  }
+  .boxes {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .boxes label {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 600;
+  }
+  .boxes input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 2.8rem;
+    padding: 0 0.5rem;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    border: 1.5px solid #cdbfa9;
+    border-radius: 0.6rem;
+    background: #fffdf8;
+  }
+  .boxes .big {
+    min-height: 2.8rem;
+    padding: 0 1rem;
+  }
   .pad.small {
-    grid-template-columns: repeat(3, 3.3rem);
-    grid-template-rows: repeat(3, 3.3rem);
+    grid-template-columns: repeat(3, 2.8rem);
+    grid-template-rows: repeat(3, 2.8rem);
+    flex: none;
   }
   .arrow {
     font-size: 1.5rem;
