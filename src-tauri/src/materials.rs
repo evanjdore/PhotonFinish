@@ -47,6 +47,7 @@ impl Material {
 }
 
 const PAINT_NOTE: &str = "Paint the surface black first (or cover it with heat-transfer paper), or the laser will pass straight through.";
+const STEEL_NOTE: &str = "Color the surface black first with a permanent marker or matte black paint, or the laser will leave no mark. Wipe it off with rubbing alcohol afterwards.";
 const PAPER_NOTE: &str = "Cover the surface with heat-transfer paper first.";
 const CLEAR_NOTE: &str = "If the acrylic is see-through, paint it black first.";
 
@@ -58,7 +59,7 @@ pub const MATERIALS: &[Material] = &[
     Material { id: "fabric", name: "Fabric", swatch: "#d8d2c4", note: None, five_watt: (5000.0, 40.0), ten_watt: (5000.0, 20.0) },
     Material { id: "acrylic", name: "Acrylic", swatch: "#cfd6dc", note: Some(CLEAR_NOTE), five_watt: (1500.0, 100.0), ten_watt: (2500.0, 100.0) },
     Material { id: "anodized", name: "Anodized metal", swatch: "#8b97a6", note: None, five_watt: (800.0, 100.0), ten_watt: (1500.0, 100.0) },
-    Material { id: "steel", name: "Stainless steel", swatch: "#b8bcc2", note: None, five_watt: (300.0, 100.0), ten_watt: (600.0, 100.0) },
+    Material { id: "steel", name: "Stainless steel", swatch: "#b8bcc2", note: Some(STEEL_NOTE), five_watt: (300.0, 100.0), ten_watt: (600.0, 100.0) },
     Material { id: "glass", name: "Glass", swatch: "#bcd3d6", note: Some(PAINT_NOTE), five_watt: (700.0, 100.0), ten_watt: (1200.0, 100.0) },
     Material { id: "ceramic", name: "Ceramic", swatch: "#e6e1d8", note: Some(PAPER_NOTE), five_watt: (700.0, 100.0), ten_watt: (1200.0, 100.0) },
 ];
