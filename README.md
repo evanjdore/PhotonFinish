@@ -4,6 +4,8 @@
 
 A simple, friendly program for engraving pictures with a **Comgrow Comgo Z1** laser engraver.
 
+My grandmother got this laser engraver last year, but the available programs were to complicated for her to use it. I made this program so that it makes the process simpler and with a nicer GUI.
+
 Photon Finish is for people who want to engrave a photo or a logo without learning laser software. It asks one plain question at a time, shows you what the result will look like, and takes the laser's speed and power from the Comgo Z1 manual so there are no numbers to know. It runs on Mac and on Windows 10 or newer.
 
 > **Status: early.** Photon Finish has connected to, moved and engraved wood with one real Comgo Z1, from a Mac. The settings for the other materials have not been tried on a real piece, and the Windows version has not yet been run on a real Windows computer. Try a scrap piece first, and never leave the engraver running unattended.
