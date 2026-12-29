@@ -82,6 +82,7 @@ export const api = {
   jog: (dx: number, dy: number) => invoke<void>("jog", { dx, dy }),
   jogCancel: () => invoke<void>("jog_cancel"),
   home: () => invoke<void>("home"),
+  moveTo: (x: number, y: number) => invoke<void>("move_to", { x, y }),
   unlock: () => invoke<void>("unlock"),
   showOutline: () => invoke<void>("show_outline"),
   startBurn: () => invoke<void>("start_burn"),

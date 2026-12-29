@@ -117,11 +117,22 @@
       back: (machine.y - bed.min_y) / (bed.max_y - bed.min_y),
       widthMm: bed.max_x - bed.min_x,
       depthMm: bed.max_y - bed.min_y,
-      fromLeftMm: machine.x - bed.min_x,
-      fromFrontMm: machine.y - bed.min_y,
     };
   });
-  const lengths = (mm: number) => `${(mm / 10).toFixed(1)} cm (${(mm / 25.4).toFixed(1)} in)`;
+  // A spot the person chose to measure positions from, in the engraver's own numbers.
+  let setHome = $state<{ x: number; y: number } | null>(null);
+  $effect(() => {
+    // Once the engraver has lost its place those numbers mean nothing.
+    if (link !== "connected" || machine?.needs_home) setHome = null;
+  });
+  /** Where the head is, from the home that was set, else the front left corner. */
+  const position = $derived.by(() => {
+    if (!machine || link !== "connected" || machine.needs_home) return null;
+    const from = setHome ?? (machine.bed ? { x: machine.bed.min_x, y: machine.bed.min_y } : { x: 0, y: 0 });
+    // Avoid showing "-0.0".
+    const tidy = (value: number) => (Math.abs(value) < 0.05 ? 0 : value);
+    return { x: tidy(machine.x - from.x), y: tidy(machine.y - from.y) };
+  });
   const condition = $derived.by(() => {
     if (link !== "connected") return link === "connecting" ? "Connecting…" : "Not connected";
     if (burning) return job?.paused ? "Engraving, paused" : "Engraving";
@@ -403,15 +414,13 @@
             <dd>{condition}</dd>
             {#if link === "connected"}
               <dt>Connected</dt>
-              <dd>{practice ? "Practice mode, with no engraver" : `Through ${portName}`}</dd>
-              {#if version}
-                <dt>Controller</dt>
-                <dd>{version}</dd>
-              {/if}
+              <dd>{practice ? "Practice mode, with no engraver" : `Through ${portName}`}{version ? ` · ${version}` : ""}</dd>
               <dt>Working area</dt>
-              <dd>{headAt ? `${lengths(headAt.widthMm)} wide, ${lengths(headAt.depthMm)} deep` : "Known once it has found its starting corner"}</dd>
-              <dt>Laser head</dt>
-              <dd>{headAt ? `${lengths(headAt.fromLeftMm)} from the left, ${lengths(headAt.fromFrontMm)} from the front` : "Not known yet"}</dd>
+              <dd>{headAt ? `${(headAt.widthMm / 10).toFixed(0)} × ${(headAt.depthMm / 10).toFixed(0)} cm (${(headAt.widthMm / 25.4).toFixed(1)} × ${(headAt.depthMm / 25.4).toFixed(1)} in)` : "Known after Home"}</dd>
+              <dt>Position</dt>
+              <dd class="numbers">{position ? `X ${position.x.toFixed(1)} mm · Y ${position.y.toFixed(1)} mm` : "Not known yet"}</dd>
+              <dt></dt>
+              <dd class="hint">Measured from {setHome ? "the home you set" : headAt ? "the front left corner" : "where it was switched on"}</dd>
               <dt>Laser</dt>
               <dd>{machine?.laser_on ? "On" : "Off"}</dd>
             {/if}
@@ -420,7 +429,19 @@
             <p>Switch the engraver on and plug its USB cable into this computer. Photon Finish will find it by itself.</p>
             <button class="quiet" onclick={startPractice}>Practice without the engraver</button>
           {:else}
-            <div class="pad" aria-label="Move the laser head">
+            <div class="row">
+              <button class={["big", { primary: lost }]} onclick={act(api.home)} disabled={finding || !!job || (!ready && !lost)} title="Send the laser head to its starting corner">
+                {finding ? "Homing…" : "Home"}
+              </button>
+              <button class="big" onclick={() => (setHome = machine ? { x: machine.x, y: machine.y } : null)} disabled={!ready} title="Measure positions from the spot the laser head is over now">Set home</button>
+              <button class="big" onclick={act(() => api.moveTo(setHome!.x, setHome!.y))} disabled={!ready || !setHome} title="Send the laser head back to the home you set">Go to home</button>
+            </div>
+            {#if lost && !finding}
+              <p class="tip">Press <strong>Home</strong> first. The engraver has to find its starting corner before it can be moved. The laser head will move by itself, with the laser off.</p>
+            {:else if locked}
+              <button class="big" onclick={act(api.unlock)}>Unlock the engraver</button>
+            {/if}
+            <div class="pad small" aria-label="Move the laser head">
               <button class="arrow up" onclick={nudge(0, 1)} disabled={!ready} aria-label="Move back">▲</button>
               <button class="arrow left" onclick={nudge(-1, 0)} disabled={!ready} aria-label="Move left">◀</button>
               <button class="arrow right" onclick={nudge(1, 0)} disabled={!ready} aria-label="Move right">▶</button>
@@ -431,14 +452,6 @@
                 <button class={["chip", { chosen: jogStep === size.mm }]} aria-pressed={jogStep === size.mm} onclick={() => (jogStep = size.mm)}>{size.name}</button>
               {/each}
             </div>
-            {#if machine?.needs_home || headAt || finding}
-              <button class="big" onclick={act(api.home)} disabled={finding || !!job || (!ready && !machine?.needs_home)}>
-                {finding ? "Finding the corner…" : "Find the starting corner"}
-              </button>
-              <p class="hint">The laser head moves by itself to one corner, with the laser off. Check that nothing is in its way.</p>
-            {:else if locked}
-              <button class="big" onclick={act(api.unlock)}>Unlock the engraver</button>
-            {/if}
           {/if}
         </div>
       </section>
@@ -814,6 +827,9 @@
     margin: 0;
     font-weight: 600;
   }
+  .numbers {
+    font-variant-numeric: tabular-nums;
+  }
   .background {
     display: flex;
     flex-wrap: wrap;
@@ -989,6 +1005,10 @@
     gap: 0.4rem;
     justify-content: center;
     margin: 0.4rem 0;
+  }
+  .pad.small {
+    grid-template-columns: repeat(3, 3.3rem);
+    grid-template-rows: repeat(3, 3.3rem);
   }
   .arrow {
     font-size: 1.5rem;

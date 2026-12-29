@@ -367,6 +367,19 @@ fn home(state: State<App>) -> Reply<()> {
     state.with_link(Controller::home)
 }
 
+/// Send the head to a spot given in the engraver's own coordinates, kept on the bed.
+#[tauri::command]
+fn move_to(state: State<App>, x: f64, y: f64) -> Reply<()> {
+    *state.jog_target.lock().unwrap() = None;
+    state.with_link(|link| {
+        let (x, y) = match link.bed() {
+            Some(bed) => (x.clamp(bed.min_x, bed.max_x), y.clamp(bed.min_y, bed.max_y)),
+            None => (x, y),
+        };
+        link.jog_to(x, y, JOG_SPEED);
+    })
+}
+
 /// Refuse a job that would carry the head off the bed, or that starts before the
 /// engraver knows where the head is. The outline and the engraving share this check,
 /// so the outline never passes where the engraving would be refused.
@@ -468,6 +481,7 @@ pub fn run() {
             startup_picture,
             load_picture,
             load_background,
+            move_to,
             can_sketch,
             prepare,
             jog,
