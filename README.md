@@ -28,6 +28,18 @@ Photon Finish is for people who want to engrave a photo or a logo without learni
 - **Practice mode**, to try everything with no engraver plugged in.
 - **Engraver settings** (speed, power, number of passes and more) for people who want to change them by hand. Nobody has to.
 
+## Other engravers
+
+Photon Finish was built for, and has only been tested on, the Comgrow Comgo Z1. It is **likely to work with other engravers that use the same control language, Grbl**, which most open-frame diode laser engravers do (anything that works with LaserGRBL is a candidate). **None of them has been tested.**
+
+If you try it on another engraver, keep in mind what it currently assumes:
+
+- a working area of 400 × 400 mm (15.7 × 15.7 in). On an engraver with a smaller bed, the laser head could be sent past the edge;
+- that the engraver's full power is the value 1000 (Grbl setting `$30=1000`);
+- speed and power for each material taken from the Comgo Z1 manual for its 5 watt and 10 watt lasers. Test on a scrap piece and adjust in Engraver settings.
+
+It will not work with engravers that do not use Grbl, such as CO2 lasers with Ruida controllers or machines that only work through their maker's own app.
+
 ## The user guide
 
 The guide walks through a whole engraving with a screenshot of every step. Read it at **[evanjdore.github.io/PhotonFinish](https://evanjdore.github.io/PhotonFinish/)**. Its pages are kept in [`docs/`](docs/) and published with GitHub Pages.
