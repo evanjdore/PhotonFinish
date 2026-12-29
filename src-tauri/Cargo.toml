@@ -1,6 +1,6 @@
 [package]
 name = "photon-finish"
-version = "0.1.0"
+version = "0.1.1"
 description = "A simple, friendly program for running a Comgrow Comgo Z1 laser engraver."
 authors = ["Photon Finish contributors"]
 edition = "2024"
