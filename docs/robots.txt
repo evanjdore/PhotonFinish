@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://evanjdore.github.io/photon-finish/sitemap.xml
