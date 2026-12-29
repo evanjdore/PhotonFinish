@@ -103,11 +103,11 @@ impl Picture {
     }
 
     /// Make the whole picture darker (positive steps) or lighter (negative steps).
-    pub fn shift_tone(&mut self, steps: i32) {
-        if steps == 0 {
+    pub fn shift_tone(&mut self, steps: f32) {
+        if steps == 0.0 {
             return;
         }
-        let gamma = 1.35f32.powi(steps);
+        let gamma = 1.35f32.powf(steps);
         for v in &mut self.luma {
             *v = v.powf(gamma);
         }
@@ -155,11 +155,11 @@ mod tests {
     #[test]
     fn tone_steps_darken_and_lighten() {
         let mut darker = flat(&[0.0, 0.5, 1.0]);
-        darker.shift_tone(1);
+        darker.shift_tone(1.0);
         assert!(darker.luma[1] < 0.5);
         assert_eq!((darker.luma[0], darker.luma[2]), (0.0, 1.0));
         let mut lighter = flat(&[0.5]);
-        lighter.shift_tone(-1);
+        lighter.shift_tone(-1.0);
         assert!(lighter.luma[0] > 0.5);
     }
 

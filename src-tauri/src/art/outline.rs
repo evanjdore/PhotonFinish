@@ -78,9 +78,9 @@ fn length(stroke: &[[f64; 2]]) -> f64 {
 
 /// Find the lines in a picture whose pixels are each [`TRACE_MM`] across. `detail`
 /// runs from -3 (only the strongest lines) to 3 (faint ones too); 0 is normal.
-pub fn trace(picture: &Picture, detail: i32) -> Drawing {
+pub fn trace(picture: &Picture, detail: f32) -> Drawing {
     let (width, height) = (picture.width as usize, picture.height as usize);
-    let ink = edges(width, height, &picture.luma, CONTRAST * 0.7f32.powi(detail.clamp(-3, 3)));
+    let ink = edges(width, height, &picture.luma, CONTRAST * 0.7f32.powf(detail.clamp(-3.0, 3.0)));
     let mut drawing = Drawing {
         width_mm: width as f64 * TRACE_MM,
         height_mm: height as f64 * TRACE_MM,
@@ -216,14 +216,14 @@ mod tests {
 
     #[test]
     fn a_blank_picture_has_no_lines() {
-        assert!(trace(&picture(50, 50, |_, _| false), 0).strokes.is_empty());
-        assert!(trace(&picture(50, 50, |_, _| true), 0).strokes.is_empty());
+        assert!(trace(&picture(50, 50, |_, _| false), 0.0).strokes.is_empty());
+        assert!(trace(&picture(50, 50, |_, _| true), 0.0).strokes.is_empty());
     }
 
     #[test]
     fn a_thin_mark_becomes_one_line_down_its_middle() {
         // A 3-pixel-thick horizontal bar, 80 pixels (16 mm) long.
-        let drawing = trace(&picture(100, 40, |x, y| (10..90).contains(&x) && (19..22).contains(&y)), 0);
+        let drawing = trace(&picture(100, 40, |x, y| (10..90).contains(&x) && (19..22).contains(&y)), 0.0);
         assert_eq!(drawing.strokes.len(), 1, "{:?}", drawing.strokes);
         let total = drawing.length_mm();
         assert!((14.0..=16.5).contains(&total), "length {total}");
@@ -235,7 +235,7 @@ mod tests {
     #[test]
     fn a_solid_shape_is_drawn_as_its_outline() {
         // A filled 60-pixel (12 mm) square: one closed line of about 4 x 12 mm.
-        let drawing = trace(&picture(100, 100, |x, y| (20..80).contains(&x) && (20..80).contains(&y)), 0);
+        let drawing = trace(&picture(100, 100, |x, y| (20..80).contains(&x) && (20..80).contains(&y)), 0.0);
         let total = drawing.length_mm();
         assert!((40.0..=49.0).contains(&total), "length {total}");
         // Nothing is drawn across the middle of the square.
@@ -256,7 +256,7 @@ mod tests {
                 picture.luma[y * 80 + x] = 0.35 + 0.45 * t;
             }
         }
-        let drawing = trace(&picture, 0);
+        let drawing = trace(&picture, 0.0);
         assert_eq!(drawing.strokes.len(), 1, "{:?}", drawing.strokes);
         for point in &drawing.strokes[0] {
             assert!((6.5..9.0).contains(&point[0]), "strayed to {point:?}");
@@ -273,19 +273,19 @@ mod tests {
                 faint.luma[y * 100 + x] = 0.96;
             }
         }
-        assert!(trace(&faint, 0).strokes.is_empty());
-        assert_eq!(trace(&faint, 3).strokes.len(), 1);
+        assert!(trace(&faint, 0.0).strokes.is_empty());
+        assert_eq!(trace(&faint, 3.0).strokes.len(), 1);
     }
 
     #[test]
     fn specks_are_left_out() {
-        let drawing = trace(&picture(60, 60, |x, y| (30..33).contains(&x) && (30..33).contains(&y)), 0);
+        let drawing = trace(&picture(60, 60, |x, y| (30..33).contains(&x) && (30..33).contains(&y)), 0.0);
         assert!(drawing.strokes.is_empty());
     }
 
     #[test]
     fn every_line_stays_inside_the_picture() {
-        let drawing = trace(&picture(80, 60, |x, y| (x / 9 + y / 7) % 2 == 0), 0);
+        let drawing = trace(&picture(80, 60, |x, y| (x / 9 + y / 7) % 2 == 0), 0.0);
         assert!(!drawing.strokes.is_empty());
         for point in drawing.strokes.iter().flatten() {
             assert!((0.0..=drawing.width_mm).contains(&point[0]) && (0.0..=drawing.height_mm).contains(&point[1]));

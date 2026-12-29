@@ -42,6 +42,8 @@ struct App {
     design: Mutex<Option<std::sync::Arc<art::design::Design>>>,
     /// The picture in colour at the drawing network's size, for the Sketch style.
     colours: Mutex<Option<image::RgbImage>>,
+    /// The picture's background, when it has a plain one that can be taken away.
+    cutout: Mutex<Option<art::cutout::Mask>>,
     /// The pencil drawing of the picture, once it has been made.
     sketch: Mutex<Option<Picture>>,
     /// The drawing network, loaded the first time it is needed.
@@ -129,6 +131,8 @@ struct PictureInfo {
     design: bool,
     /// A design that can only be engraved by following its lines.
     lines_only: bool,
+    /// A picture whose background is plain enough to take away.
+    plain_background: bool,
 }
 
 #[tauri::command(async)]
@@ -140,7 +144,9 @@ fn load_picture(state: State<App>, path: String) -> Reply<PictureInfo> {
             aspect: design.aspect(),
             design: true,
             lines_only: design.lines_only(),
+            plain_background: false,
         };
+        *state.cutout.lock().unwrap() = None;
         *state.design.lock().unwrap() = Some(std::sync::Arc::new(design));
         *state.picture.lock().unwrap() = None;
         *state.colours.lock().unwrap() = None;
@@ -151,14 +157,18 @@ fn load_picture(state: State<App>, path: String) -> Reply<PictureInfo> {
     let path = path.to_string_lossy().into_owned();
     let image = art::picture::open(std::path::Path::new(&path))?;
     let picture = art::picture::from_image(&image);
+    let colours = art::sketch::colours(&image);
+    let cutout = art::cutout::background(&colours);
     let info = PictureInfo {
         aspect: picture.aspect(),
         design: false,
         lines_only: false,
+        plain_background: cutout.is_some(),
     };
+    *state.cutout.lock().unwrap() = cutout;
     *state.design.lock().unwrap() = None;
     *state.picture.lock().unwrap() = Some(picture);
-    *state.colours.lock().unwrap() = Some(art::sketch::colours(&image));
+    *state.colours.lock().unwrap() = Some(colours);
     *state.sketch.lock().unwrap() = None;
     *state.program.lock().unwrap() = None;
     Ok(info)
@@ -231,6 +241,7 @@ fn sketch_of_picture(app: &AppHandle, state: &App) -> Reply<Picture> {
 
 /// Work out the engraving for the loaded picture and remember it as the job to run.
 #[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
 fn prepare(
     app: AppHandle,
     state: State<App>,
@@ -238,7 +249,8 @@ fn prepare(
     width_mm: f64,
     material: String,
     module: Module,
-    darkness: i32,
+    darkness: f32,
+    remove_background: bool,
 ) -> Reply<Prepared> {
     // A design is drawn fresh at the size asked for; a picture is scaled to it.
     let design = state.design.lock().unwrap().clone();
@@ -257,6 +269,18 @@ fn prepare(
         Some(sketch_of_picture(&app, &state)?)
     } else {
         Some(state.picture.lock().unwrap().clone().ok_or("Choose a picture first.")?)
+    };
+    // The background goes to blank paper before anything else looks at the picture.
+    let picture = match picture {
+        Some(picture) if remove_background => {
+            let cutout = state.cutout.lock().unwrap();
+            let mask = cutout.as_ref().ok_or(
+                "Photon Finish could not tell the background apart in this picture. \
+                 This works best when the background is plain, like a wall or a sheet of paper.",
+            )?;
+            Some(picture.without(mask))
+        }
+        other => other,
     };
     let aspect = match (&design, &picture) {
         (Some(design), _) => design.aspect(),
@@ -282,7 +306,7 @@ fn prepare(
 
     let tone = |mut picture: Picture| {
         picture.auto_levels();
-        picture.shift_tone(darkness.clamp(-3, 3));
+        picture.shift_tone(darkness.clamp(-3.0, 3.0));
         picture
     };
     let (bitmap, program) = if let (Some(design), Style::Outline) = (&design, style) {
@@ -304,7 +328,7 @@ fn prepare(
         // Filled in: every shape burns solid whatever its colour, and only what is
         // white or nearly white is left alone.
         let mut drawn = design.picture(columns, rows);
-        let paper = (DESIGN_PAPER + 0.04 * darkness.clamp(-3, 3) as f32).min(0.99);
+        let paper = (DESIGN_PAPER + 0.04 * darkness.clamp(-3.0, 3.0)).min(0.99);
         for value in &mut drawn.luma {
             *value = if *value < paper { 0.0 } else { 1.0 };
         }

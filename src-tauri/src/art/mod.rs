@@ -5,6 +5,7 @@
 //! [`dither`] decides the dots. The exception is the Outline style, where [`outline`]
 //! finds lines for the laser to follow instead.
 
+pub mod cutout;
 pub mod design;
 pub mod dither;
 pub mod outline;

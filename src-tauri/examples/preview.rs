@@ -24,7 +24,7 @@ fn main() {
         let mut coarse = picture.resized(columns / 2, rows / 2);
         coarse.auto_levels();
         let started = std::time::Instant::now();
-        let drawing = art::outline::trace(&coarse, 0);
+        let drawing = art::outline::trace(&coarse, 0.0);
         let program = photon_finish_lib::job::vector::engrave(
             &drawing,
             raster::Settings {

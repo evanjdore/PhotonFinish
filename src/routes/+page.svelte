@@ -20,7 +20,10 @@
   // The picture and the choices made about it.
   let hasPicture = $state(false);
   let style = $state<Style>("photo");
+  // The Lighter / Darker slider, from -10 to 10: twenty-one stops, one every 5 in 100.
   let darkness = $state(0);
+  let removeBackground = $state(false);
+  let plainBackground = $state(false);
   let widthMm = $state(100);
   let materials = $state<Material[]>([]);
   let materialId = $state("wood");
@@ -221,6 +224,8 @@
       else if (isDesign) style = "photo";
       isDesign = opened.design;
       linesOnly = opened.lines_only;
+      plainBackground = opened.plain_background;
+      removeBackground = false;
       hasPicture = true;
       prepared = null;
       stylePreviews = { photo: null, bold: null, outline: null, sketch: null };
@@ -234,7 +239,7 @@
   }
 
   function options(forStyle: Style = style) {
-    return { style: forStyle, widthMm, material: materialId, module: module ?? "5w", darkness };
+    return { style: forStyle, widthMm, material: materialId, module: module ?? "5w", darkness: darkness / 5, removeBackground: removeBackground && plainBackground && !isDesign };
   }
 
   /** Every style side by side, so the choice is made by looking. */
@@ -265,6 +270,13 @@
   function refreshSoon() {
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(refresh, 250);
+  }
+
+  let previewsTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Redraw every style's preview shortly after the slider stops on a new step. */
+  function refreshPreviewsSoon() {
+    clearTimeout(previewsTimer);
+    previewsTimer = setTimeout(refreshStylePreviews, 200);
   }
 
   function chooseStyle(next: Style) {
@@ -538,8 +550,17 @@
         {#if !(isDesign && style === "outline")}
           <label class="slider">
             <span>Lighter</span>
-            <input type="range" min="-2" max="2" step="1" bind:value={darkness} oninput={refreshSoon} onchange={refreshStylePreviews} aria-label="Lighter or darker" />
+            <input type="range" min="-10" max="10" step="1" bind:value={darkness} oninput={refreshPreviewsSoon} aria-label="Lighter or darker" />
             <span>Darker</span>
+          </label>
+        {/if}
+        {#if !isDesign && plainBackground}
+          <label class="tick">
+            <input type="checkbox" bind:checked={removeBackground} onchange={refreshStylePreviews} />
+            <span>
+              Remove the background
+              <small>Engraves only the subject and leaves what is behind it blank.</small>
+            </span>
           </label>
         {/if}
       </section>
@@ -1009,6 +1030,25 @@
     gap: 0.9rem;
     align-self: center;
     width: min(28rem, 100%);
+  }
+  .tick {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    align-self: center;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tick input {
+    width: 1.5rem;
+    height: 1.5rem;
+    accent-color: #c2410c;
+  }
+  .tick small {
+    display: block;
+    font-weight: 400;
+    font-size: 0.88rem;
+    color: #7a6a57;
   }
   input[type="range"] {
     flex: 1;
