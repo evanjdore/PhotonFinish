@@ -74,6 +74,8 @@ impl Controller {
                 y: 0.0,
                 job: None,
                 needs_home: false,
+                bed: None,
+                laser_on: false,
             },
             connected: false,
             settings: HashMap::new(),
@@ -101,6 +103,7 @@ impl Controller {
             halting: None,
             home: None,
             awaiting_home: false,
+            laser_power: 0.0,
         };
         let thread = std::thread::Builder::new()
             .name("engraver-link".into())
@@ -134,17 +137,7 @@ impl Controller {
     /// The area the head can reach, known once the engraver has found its home corner.
     pub fn bed(&self) -> Option<Bed> {
         let shared = self.shared.lock().unwrap();
-        let home = shared.home?;
-        let setting = |number: u32| shared.settings.get(&number).copied();
-        // Bit 0 of `$23` is the x axis and bit 1 the y axis; a set bit means that axis
-        // moves toward smaller numbers to find its switch.
-        let mask = setting(23).unwrap_or(0.0) as u32;
-        Some(Bed::from_home(
-            home,
-            (mask & 1 != 0, mask & 2 != 0),
-            (setting(130).unwrap_or(DEFAULT_TRAVEL), setting(131).unwrap_or(DEFAULT_TRAVEL)),
-            setting(27).unwrap_or(0.0),
-        ))
+        bed_from(shared.home?, &shared.settings)
     }
 
     /// The recent raw conversation, for the hidden troubleshooting view.
@@ -256,6 +249,22 @@ struct Worker {
     home: Option<(f64, f64)>,
     /// A homing cycle has just succeeded and the next report at rest gives its position.
     awaiting_home: bool,
+    /// The laser power the board last reported, in its own units.
+    laser_power: f64,
+}
+
+/// The bed, from where the head rests after homing and the board's settings.
+fn bed_from(home: (f64, f64), settings: &HashMap<u32, f64>) -> Option<Bed> {
+    let setting = |number: u32| settings.get(&number).copied();
+    // Bit 0 of `$23` is the x axis and bit 1 the y axis; a set bit means that axis
+    // moves toward smaller numbers to find its switch.
+    let mask = setting(23).unwrap_or(0.0) as u32;
+    Some(Bed::from_home(
+        home,
+        (mask & 1 != 0, mask & 2 != 0),
+        (setting(130).unwrap_or(DEFAULT_TRAVEL), setting(131).unwrap_or(DEFAULT_TRAVEL)),
+        setting(27).unwrap_or(0.0),
+    ))
 }
 
 impl Worker {
@@ -563,6 +572,9 @@ impl Worker {
                 work = parse_xy(value);
             } else if let Some(value) = field.strip_prefix("WCO:") {
                 offset = parse_xy(value).unwrap_or(offset);
+            } else if let Some(value) = field.strip_prefix("FS:") {
+                // Feed rate, then laser power.
+                self.laser_power = parse_xy(value).map_or(0.0, |(_, power)| power);
             }
         }
         if let Some(position) = machine.or(work.map(|(x, y)| (x + offset.0, y + offset.1))) {
@@ -591,8 +603,17 @@ impl Worker {
     }
 
     fn publish(&mut self) {
-        let can_home = self.shared.lock().unwrap().settings.get(&22).is_some_and(|&v| v != 0.0);
+        let (can_home, bed) = {
+            let shared = self.shared.lock().unwrap();
+            (
+                shared.settings.get(&22).is_some_and(|&v| v != 0.0),
+                self.home.and_then(|home| bed_from(home, &shared.settings)),
+            )
+        };
         let snapshot = Snapshot {
+            bed,
+            // Power is only real while the head is moving through a burn.
+            laser_on: self.laser_power > 0.0 && self.state == MachineState::Run,
             needs_home: can_home && self.home.is_none(),
             state: self.state,
             x: self.position.0,
@@ -939,6 +960,26 @@ mod tests {
         rig.wait_for("settings", |_| rig.controller.setting(22).is_some());
         assert!(!rig.controller.snapshot().needs_home);
         assert_eq!(rig.controller.bed(), None);
+    }
+
+    #[test]
+    fn says_when_the_laser_is_burning() {
+        let rig = rig(20.0, false);
+        rig.wait_for_state(MachineState::Idle);
+        assert!(!rig.controller.snapshot().laser_on);
+        rig.controller.run(JobKind::Burn, zigzag(100));
+        rig.wait_for("the laser to light", |e| matches!(e, Event::Status(s) if s.laser_on));
+        rig.wait_for("the end", |e| matches!(e, Event::JobFinished { .. }));
+        rig.wait_for("the laser to go out", |e| matches!(e, Event::Status(s) if !s.laser_on && s.state == MachineState::Idle));
+    }
+
+    #[test]
+    fn the_bed_is_reported_with_the_position() {
+        let rig = rig(1e6, true);
+        rig.controller.home();
+        let event = rig.wait_for("the corner", |e| matches!(e, Event::Status(s) if s.bed.is_some()));
+        let Event::Status(snapshot) = event else { unreachable!() };
+        assert_eq!(snapshot.bed, rig.controller.bed());
     }
 
     #[test]

@@ -79,10 +79,14 @@ pub struct Snapshot {
     /// The engraver can find its own starting corner and has not done so yet, so
     /// nobody knows where the head is on the bed.
     pub needs_home: bool,
+    /// The area the head can reach, once the engraver has found its home corner.
+    pub bed: Option<Bed>,
+    /// The laser is burning right now.
+    pub laser_on: bool,
 }
 
 /// The area the head can reach, in machine coordinates, millimetres.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Bed {
     pub min_x: f64,
     pub max_x: f64,

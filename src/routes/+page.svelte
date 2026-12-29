@@ -4,6 +4,7 @@
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import logo from "$lib/assets/logo.svg";
   import Preview from "$lib/Preview.svelte";
+  import Machine3D from "$lib/Machine3D.svelte";
   import { api, onMachineEvent, sentence } from "$lib/api";
   import type { MachineEvent, Material, Module, Prepared, Snapshot, Style } from "$lib/api";
 
@@ -100,6 +101,39 @@
   const finding = $derived(machine?.state === "home");
   const lost = $derived(link === "connected" && (finding || !!machine?.needs_home));
   const ready = $derived(link === "connected" && machine?.state === "idle" && !job && !lost);
+  // ---- The engraver's own page ------------------------------------------------
+  let showEngraver = $state(false);
+  // What the engraver's controller calls itself, and where it is plugged in.
+  let version = $state("");
+  let portName = $state("");
+  // On the Burn screen: watch the picture fill in, or watch the engraver.
+  let watching = $state<"picture" | "engraver">("picture");
+  /** Where the head is on the bed, each from 0 to 1, once the engraver knows. */
+  const headAt = $derived.by(() => {
+    const bed = machine?.bed;
+    if (!machine || !bed) return null;
+    return {
+      across: (machine.x - bed.min_x) / (bed.max_x - bed.min_x),
+      back: (machine.y - bed.min_y) / (bed.max_y - bed.min_y),
+      widthMm: bed.max_x - bed.min_x,
+      depthMm: bed.max_y - bed.min_y,
+      fromLeftMm: machine.x - bed.min_x,
+      fromFrontMm: machine.y - bed.min_y,
+    };
+  });
+  const lengths = (mm: number) => `${(mm / 10).toFixed(1)} cm (${(mm / 25.4).toFixed(1)} in)`;
+  const condition = $derived.by(() => {
+    if (link !== "connected") return link === "connecting" ? "Connecting…" : "Not connected";
+    if (burning) return job?.paused ? "Engraving, paused" : "Engraving";
+    if (job) return "Showing where the picture will go";
+    if (finding) return "Finding its starting corner";
+    if (machine?.needs_home) return "Needs to find its starting corner";
+    if (locked) return "Locked";
+    if (machine?.state === "jog" || machine?.state === "run") return "Moving";
+    if (machine?.state === "idle") return "Ready";
+    return "Busy";
+  });
+
   const fraction = $derived(job && job.total > 0 ? job.done / job.total : 0);
 
   function say(error: unknown) {
@@ -212,9 +246,18 @@
     switch (event.type) {
       case "connected":
         link = "connected";
+        version = event.version;
         break;
       case "status":
-        machine = { state: event.state, x: event.x, y: event.y, job: event.job, needs_home: event.needs_home };
+        machine = {
+          state: event.state,
+          x: event.x,
+          y: event.y,
+          job: event.job,
+          needs_home: event.needs_home,
+          bed: event.bed,
+          laser_on: event.laser_on,
+        };
         // Wait until the engraver has settled before asking it to move again.
         if (shouldReturn && event.state === "idle" && !event.job) {
           shouldReturn = false;
@@ -253,6 +296,7 @@
     const found = ports.find((port) => port.likely);
     if (!found || link !== "searching") return;
     link = "connecting";
+    portName = found.path;
     try {
       await api.connect(found.path, false);
     } catch {
@@ -349,7 +393,56 @@
   {/if}
 
   <main>
-    {#if step === "Pick"}
+    {#if showEngraver}
+      <section class="split">
+        <div class="frame tall"><Machine3D across={headAt?.across ?? null} back={headAt?.back ?? null} laserOn={machine?.laser_on ?? false} /></div>
+        <div class="panel">
+          <h2>The engraver</h2>
+          <dl class="facts">
+            <dt>Right now</dt>
+            <dd>{condition}</dd>
+            {#if link === "connected"}
+              <dt>Connected</dt>
+              <dd>{practice ? "Practice mode, with no engraver" : `Through ${portName}`}</dd>
+              {#if version}
+                <dt>Controller</dt>
+                <dd>{version}</dd>
+              {/if}
+              <dt>Working area</dt>
+              <dd>{headAt ? `${lengths(headAt.widthMm)} wide, ${lengths(headAt.depthMm)} deep` : "Known once it has found its starting corner"}</dd>
+              <dt>Laser head</dt>
+              <dd>{headAt ? `${lengths(headAt.fromLeftMm)} from the left, ${lengths(headAt.fromFrontMm)} from the front` : "Not known yet"}</dd>
+              <dt>Laser</dt>
+              <dd>{machine?.laser_on ? "On" : "Off"}</dd>
+            {/if}
+          </dl>
+          {#if link !== "connected"}
+            <p>Switch the engraver on and plug its USB cable into this computer. Photon Finish will find it by itself.</p>
+            <button class="quiet" onclick={startPractice}>Practice without the engraver</button>
+          {:else}
+            <div class="pad" aria-label="Move the laser head">
+              <button class="arrow up" onclick={nudge(0, 1)} disabled={!ready} aria-label="Move back">▲</button>
+              <button class="arrow left" onclick={nudge(-1, 0)} disabled={!ready} aria-label="Move left">◀</button>
+              <button class="arrow right" onclick={nudge(1, 0)} disabled={!ready} aria-label="Move right">▶</button>
+              <button class="arrow down" onclick={nudge(0, -1)} disabled={!ready} aria-label="Move forward">▼</button>
+            </div>
+            <div class="chips centre-row" aria-label="How far each press moves">
+              {#each [{ mm: 1, name: "Tiny steps" }, { mm: 10, name: "Small steps" }, { mm: 50, name: "Big steps" }] as size}
+                <button class={["chip", { chosen: jogStep === size.mm }]} aria-pressed={jogStep === size.mm} onclick={() => (jogStep = size.mm)}>{size.name}</button>
+              {/each}
+            </div>
+            {#if machine?.needs_home || headAt || finding}
+              <button class="big" onclick={act(api.home)} disabled={finding || !!job || (!ready && !machine?.needs_home)}>
+                {finding ? "Finding the corner…" : "Find the starting corner"}
+              </button>
+              <p class="hint">The laser head moves by itself to one corner, with the laser off. Check that nothing is in its way.</p>
+            {:else if locked}
+              <button class="big" onclick={act(api.unlock)}>Unlock the engraver</button>
+            {/if}
+          {/if}
+        </div>
+      </section>
+    {:else if step === "Pick"}
       <section class="centre">
         <h2>What would you like to engrave?</h2>
         <div class="kinds">
@@ -372,6 +465,7 @@
         {#if hasPicture}
           <button class="quiet" onclick={() => go("Style")}>Keep the {isDesign ? "design" : "picture"} I already chose</button>
         {/if}
+        <button class="big" onclick={() => (showEngraver = true)}>See and move the engraver</button>
       </section>
     {:else if step === "Style"}
       <section>
@@ -476,7 +570,27 @@
       </section>
     {:else if step === "Burn"}
       <section class="split">
-        <div class="frame tall"><Preview image={prepared?.preview ?? null} swatch={material?.swatch} texture={texture} label="Preview of the engraving" /></div>
+        <div class="watch">
+          <div class="frame tall">
+            {#if watching === "engraver"}
+              <Machine3D across={headAt?.across ?? null} back={headAt?.back ?? null} laserOn={machine?.laser_on ?? false} />
+            {:else}
+              <!-- Shaded pictures are burned a row at a time from the bottom, so they can be
+                   shown filling in. An outline is drawn in no such order. -->
+              <Preview
+                image={prepared?.preview ?? null}
+                swatch={material?.swatch}
+                texture={texture}
+                done={burning && style !== "outline" ? fraction : null}
+                label="Preview of the engraving"
+              />
+            {/if}
+          </div>
+          <div class="chips centre-row" aria-label="What to watch">
+            <button class={["chip", { chosen: watching === "picture" }]} aria-pressed={watching === "picture"} onclick={() => (watching = "picture")}>Watch the picture</button>
+            <button class={["chip", { chosen: watching === "engraver" }]} aria-pressed={watching === "engraver"} onclick={() => (watching = "engraver")}>Watch the engraver</button>
+          </div>
+        </div>
         <div class="panel">
           {#if burning && job}
             <h2>{job.paused ? "Paused" : "Engraving…"}</h2>
@@ -521,11 +635,15 @@
   </main>
 
   <footer>
-    {#if step !== "Pick" && !burning}
+    {#if showEngraver}
+      <button class="big" onclick={() => (showEngraver = false)}>Back</button>
+    {:else if step !== "Pick" && !burning}
       <button class="big" onclick={() => go(STEPS[STEPS.indexOf(step) - 1])}>Back</button>
     {/if}
     <span class="spacer"></span>
-    {#if step === "Style"}
+    {#if showEngraver}
+      <!-- Nothing to go on to from here. -->
+    {:else if step === "Style"}
       <button class="big primary" onclick={() => go("Material")} disabled={!prepared}>Next</button>
     {:else if step === "Material"}
       <button class="big primary" onclick={() => go("Place")} disabled={!prepared || !module}>Next</button>
@@ -673,6 +791,28 @@
     margin: 0;
     flex: 1;
     color: #5c4f40;
+  }
+  .watch {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    min-height: 0;
+  }
+  .watch .frame {
+    flex: 1;
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.35rem 1rem;
+    margin: 0;
+  }
+  .facts dt {
+    color: #7a6a57;
+  }
+  .facts dd {
+    margin: 0;
+    font-weight: 600;
   }
   .background {
     display: flex;

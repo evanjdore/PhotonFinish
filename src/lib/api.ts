@@ -45,6 +45,10 @@ export interface Snapshot {
   job: JobProgress | null;
   /** The engraver has not yet found its starting corner, so it cannot be used. */
   needs_home: boolean;
+  /** The area the head can reach, in the engraver's own millimetres, once it is known. */
+  bed: { min_x: number; max_x: number; min_y: number; max_y: number } | null;
+  /** The laser is burning right now. */
+  laser_on: boolean;
 }
 
 export interface Prepared {
