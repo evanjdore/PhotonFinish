@@ -90,6 +90,27 @@ pub struct Choices {
     pub module: Option<Module>,
     #[serde(default)]
     pub appearance: Appearance,
+    /// The piece being engraved, when the person described it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piece: Option<Piece>,
+}
+
+/// The shape and size of the piece being engraved.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Piece {
+    pub shape: crate::job::PieceShape,
+    pub width_mm: f64,
+    pub height_mm: f64,
+}
+
+impl Piece {
+    /// Sizes a piece can sensibly have, millimetres.
+    pub const RANGE: std::ops::RangeInclusive<f64> = 5.0..=2000.0;
+
+    pub fn sensible(&self) -> bool {
+        Self::RANGE.contains(&self.width_mm) && Self::RANGE.contains(&self.height_mm)
+    }
 }
 
 /// The engraving the choices came to when the project was saved.
@@ -256,6 +277,7 @@ mod tests {
                     material: Some("wood".into()),
                     module: Some(Module::FiveWatt),
                     appearance: Appearance { darkness: 0.6, sketch_detail: -1, remove_background: true, ..Appearance::default() },
+                    piece: Some(Piece { shape: crate::job::PieceShape::Circle, width_mm: 76.2, height_mm: 76.2 }),
                 },
                 advanced: Some(advanced),
                 resolved: Some(advanced.resolve(3000.0, 60.0)),

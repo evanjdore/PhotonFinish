@@ -10,7 +10,10 @@
     back = null,
     laserOn = false,
     outline = null,
+    piece = null,
   }: {
+    /** The piece being engraved, lying on the bed: its middle and its size, each 0 to 1. */
+    piece?: { across: number; back: number; width: number; depth: number; round: boolean; color: string } | null;
     /** The edge of the engraving on the bed: its middle and its size, each 0 to 1. */
     outline?: { across: number; back: number; width: number; depth: number } | null;
     /** How far across the bed the head is, 0 (left) to 1 (right); null if not known. */
@@ -22,6 +25,8 @@
 
   // Where things are in the model (see CAD/make_views.py), millimetres.
   const WORK = 400;
+  /** How thick the piece being engraved is drawn, mm. */
+  const PIECE = 3;
   const WORK_X0 = 87.5;
   const WORK_Y0 = 77;
   /** Where the laser points with the parts as they were drawn. */
@@ -34,11 +39,12 @@
   let failed = $state(false);
   let loaded = $state(false);
   // Read by the drawing loop, which runs outside Svelte.
-  let target: { across: number | null; back: number | null; laserOn: boolean; outline: typeof outline; wide: number; deep: number } = {
+  let target: { across: number | null; back: number | null; laserOn: boolean; outline: typeof outline; piece: typeof piece; wide: number; deep: number } = {
     across: null,
     back: null,
     laserOn: false,
     outline: null,
+    piece: null,
     wide: 1,
     deep: 1,
   };
@@ -47,7 +53,7 @@
     // stretched to the shape of that engraver's working area, the longer side as drawn.
     const area = work.machine?.area;
     const longest = area ? Math.max(area.width_mm, area.depth_mm) : 1;
-    target = { across, back, laserOn, outline, wide: area ? area.width_mm / longest : 1, deep: area ? area.depth_mm / longest : 1 };
+    target = { across, back, laserOn, outline, piece, wide: area ? area.width_mm / longest : 1, deep: area ? area.depth_mm / longest : 1 };
   });
 
   onMount(() => {
@@ -83,10 +89,18 @@
       machine.add(table);
       const reach = new THREE.Mesh(
         new THREE.PlaneGeometry(WORK, WORK),
-        new THREE.MeshLambertMaterial({ color: 0xd9b382 }),
+        new THREE.MeshBasicMaterial({ color: 0xe6e6e6 }),
       );
       reach.position.set(WORK_X0 + WORK / 2, WORK_Y0 + WORK / 2, 0);
       machine.add(reach);
+      // A grid on it, like a cutting mat: a fine line every tenth of the way across a
+      // square, a stronger one at every square, eight squares each way.
+      for (const [squares, color, lift] of [[40, 0xd2d2d2, 0.08], [8, 0xb4b4b4, 0.12]] as const) {
+        const grid = new THREE.GridHelper(WORK, squares, color, color);
+        grid.rotation.x = Math.PI / 2;
+        grid.position.set(WORK_X0 + WORK / 2, WORK_Y0 + WORK / 2, lift);
+        machine.add(grid);
+      }
 
       // The edge of the engraving, drawn on the bed as a unit square and sized to fit.
       const edge = new THREE.LineLoop(
@@ -105,6 +119,18 @@
       edge.add(patch);
       edge.visible = false;
       machine.add(edge);
+
+      // The piece itself, lying on the bed: a unit block and a unit disc, sized to fit,
+      // with a little thickness and darker sides so it stands apart from the bed.
+      const pieceColor = new THREE.MeshLambertMaterial({ color: 0xf0dcb4 });
+      const pieceSide = new THREE.MeshBasicMaterial({ color: 0x8a7a60 });
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [pieceSide, pieceSide, pieceSide, pieceSide, pieceColor, pieceColor]);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 64).rotateX(Math.PI / 2), [pieceSide, pieceColor, pieceColor]);
+      const rimColor = new THREE.LineBasicMaterial({ color: 0x6b5a45 });
+      slab.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, y]) => new THREE.Vector3(x, y, 0.52))), rimColor));
+      disc.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new THREE.Vector3(0.5 * Math.cos((i / 64) * 2 * Math.PI), 0.5 * Math.sin((i / 64) * 2 * Math.PI), 0.52))), rimColor));
+      slab.visible = disc.visible = false;
+      machine.add(slab, disc);
 
       // The glow where the beam lands.
       const spot = new THREE.Mesh(
@@ -194,8 +220,19 @@
         const shape = target.outline;
         edge.visible = !!shape;
         if (shape) {
-          edge.position.set(WORK_X0 + shape.across * WORK, WORK_Y0 + shape.back * WORK, 0.5);
+          edge.position.set(WORK_X0 + shape.across * WORK, WORK_Y0 + shape.back * WORK, (target.piece ? PIECE : 0) + 0.5);
           edge.scale.set(Math.max(shape.width * WORK, 1), Math.max(shape.depth * WORK, 1), 1);
+        }
+        const lying = target.piece;
+        slab.visible = !!lying && !lying.round;
+        disc.visible = !!lying && lying.round;
+        if (lying) {
+          const drawn = lying.round ? disc : slab;
+          drawn.position.set(WORK_X0 + lying.across * WORK, WORK_Y0 + lying.back * WORK, PIECE / 2);
+          drawn.scale.set(Math.max(lying.width * WORK, 1), Math.max(lying.depth * WORK, 1), PIECE);
+          // A little lighter than the bed, so the piece stands out on it.
+          pieceColor.color.set(lying.color).lerp(new THREE.Color(0xffffff), 0.35);
+          pieceSide.color.set(lying.color).multiplyScalar(0.55);
         }
         if (beam) beam.visible = target.laserOn;
         spot.visible = target.laserOn;

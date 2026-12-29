@@ -11,6 +11,12 @@
   // its goggles tick is remembered or saved anywhere.
   let faintDot = $state(false);
   let dotGoggles = $state(false);
+  // The dot never stays lit once this screen is left.
+  $effect(() => () => void work.keepDot(false));
+  // Nor while the engraver is doing anything but standing still or being nudged.
+  $effect(() => {
+    if (work.dotOn && (work.link !== "connected" || work.lost || work.locked)) work.keepDot(false);
+  });
 
   const POINTS = [1, 0, -1].flatMap((up) => [-1, 0, 1].map((across) => ({ across, up })));
   const NAMES = { across: ["left", "middle", "right"], up: ["front", "middle", "back"] };
@@ -21,7 +27,7 @@
 <section class="split">
   <div class="stack">
     <div class="frame tall">
-      <Machine3D across={work.headAt?.across ?? null} back={work.headAt?.back ?? null} laserOn={work.machine?.laser_on ?? false} outline={work.outline} />
+      <Machine3D across={work.headAt?.across ?? null} back={work.headAt?.back ?? null} laserOn={(work.machine?.laser_on ?? false) || work.dotOn} outline={work.outline} piece={work.pieceOnBed} />
     </div>
     <p class="hint" style:text-align="center">
       {#if work.misfit}
@@ -54,6 +60,12 @@
     {:else}
       <h2>Put the laser over your piece</h2>
       <EngraverControls />
+      {#if work.piece && !work.testCard}
+        <button class="big" onclick={() => work.showPieceEdge(faintDot, dotGoggles)} disabled={!work.ready || (faintDot && !dotGoggles)} title="The laser head traces the edge of your piece">
+          {work.tracing ? "Showing…" : "Show the edge of my piece"}
+        </button>
+        <p class="hint">Slide your piece until the laser head runs around its edge. Then it is centered.</p>
+      {/if}
       <div class="where">
         <button class="big" onclick={() => work.showOutline(faintDot, dotGoggles)} disabled={!work.ready || (faintDot && !dotGoggles)} title="The laser head traces the edge of the picture">
           {work.tracing ? "Showing…" : "Show where it will engrave"}
@@ -71,7 +83,7 @@
         </div>
       </div>
       <label class="tick left">
-        <input type="checkbox" bind:checked={faintDot} onchange={() => (dotGoggles = false)} />
+        <input type="checkbox" bind:checked={faintDot} onchange={() => { dotGoggles = false; work.keepDot(false); }} />
         <span>
           Show a faint dot
           <small>The laser will be on, very dimly, so you can see the edge on your piece.</small>
@@ -79,9 +91,18 @@
       </label>
       {#if faintDot}
         <label class="check" {@attach (label) => label.scrollIntoView({ block: "end" })}>
-          <input type="checkbox" bind:checked={dotGoggles} />
+          <input type="checkbox" bind:checked={dotGoggles} onchange={() => !dotGoggles && work.keepDot(false)} />
           <span>I am wearing the safety goggles. I understand the laser will be switched on, dimly, while it traces the edge.</span>
         </label>
+        {#if dotGoggles}
+          <label class="tick left" {@attach (label) => label.scrollIntoView({ block: "end" })}>
+            <input type="checkbox" checked={work.dotOn} onchange={(event) => work.keepDot(event.currentTarget.checked, dotGoggles)} disabled={!work.ready && !work.dotOn} />
+            <span>
+              Keep the dot on
+              <small>The dot stays lit, dimmer still, while the laser head is still or moved with the arrows, so you can slide your piece under it. It goes out by itself after 2 minutes. Keep your goggles on, and do not leave it on one spot for long: it can slowly mark a dark or delicate piece.</small>
+            </span>
+          </label>
+        {/if}
       {/if}
     {/if}
   </div>

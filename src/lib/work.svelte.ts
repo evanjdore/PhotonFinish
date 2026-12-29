@@ -4,7 +4,7 @@
 
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, sentence, usualAppearance } from "./api";
-import type { Advanced, Appearance, Burned, Job, MachineEvent, Material, Module, Prepared, Snapshot, Style } from "./api";
+import type { Advanced, Appearance, Burned, CardKind, Job, MachineEvent, Material, Module, Piece, Prepared, Snapshot, Square, Style } from "./api";
 
 export const STEPS = ["Pick", "Style", "Appearance", "Material", "Place", "Check", "Burn"] as const;
 export type Step = (typeof STEPS)[number];
@@ -15,6 +15,19 @@ const MODULE_KEY = "photon-finish.module";
 const BACKGROUND_KEY = "photon-finish.background";
 const UNIT_KEY = "photon-finish.unit";
 const AREA_KEY = "photon-finish.working-area";
+const OWN_KEY = "photon-finish.own-settings";
+/** A speed and power chosen from a test card. */
+export interface OwnSetting {
+  speedMmMin: number;
+  powerPercent: number;
+}
+function recallOwn(): Record<string, OwnSetting> {
+  try {
+    return JSON.parse(localStorage.getItem(OWN_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
 
 export interface StyleChoice {
   id: Style;
@@ -51,6 +64,13 @@ export function describeTime(minutes: number) {
   return `about ${hours} hours`;
 }
 
+/** A piece in a few words: "7.6 cm circle", "10 × 15 cm rectangle". */
+export function describePiece(piece: Piece, unit: Unit) {
+  const tidy = (mm: number) => shown(mm, unit).replace(/\.0$/, "");
+  const name = unit === "cm" ? "cm" : "inch";
+  return piece.shape === "circle" ? `${tidy(piece.widthMm)} ${name} circle` : `${tidy(piece.widthMm)} × ${tidy(piece.heightMm)} ${name} ${piece.shape}`;
+}
+
 export function describeSize(p: { width_mm: number; height_mm: number }) {
   const tidy = (text: string) => text.replace(/\.0$/, "");
   return `${tidy(shown(p.width_mm, "cm"))} × ${tidy(shown(p.height_mm, "cm"))} cm  (${tidy(shown(p.width_mm, "in"))} × ${tidy(shown(p.height_mm, "in"))} inches)`;
@@ -75,6 +95,14 @@ class Work {
   style = $state<Style>("photo");
   appearance = $state<Appearance>({ ...usualAppearance });
   widthMm = $state(100);
+  /** The piece being engraved, when its shape and size have been given. */
+  piece = $state<Piece | null>(null);
+  /** Set while a test card is being made in place of a picture. */
+  testCard = $state<CardKind | null>(null);
+  /** The test card's power and speed squares, for choosing the best one. */
+  squares = $state<Square[]>([]);
+  /** Speeds and powers chosen from test cards, by material and laser. */
+  own = $state<Record<string, OwnSetting>>(recallOwn());
   unit = $state<Unit>(localStorage.getItem(UNIT_KEY) === "in" ? "in" : "cm");
   materials = $state<Material[]>([]);
   materialId = $state("wood");
@@ -125,6 +153,58 @@ class Work {
   #queue: Promise<unknown> = Promise.resolve();
   #refreshTimer: ReturnType<typeof setTimeout> | undefined;
   #previewsTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The steps that apply: a test card has no look to choose. */
+  get steps(): readonly Step[] {
+    return this.testCard ? STEPS.filter((step) => step !== "Style" && step !== "Appearance") : STEPS;
+  }
+  /** The setting chosen from a test card for this material and laser, if there is one. */
+  get ownSetting(): OwnSetting | null {
+    return this.own[`${this.materialId}:${this.module ?? "5w"}`] ?? null;
+  }
+  /** Whether that setting is what will be used: speed or power changed by hand comes first. */
+  get usingOwn() {
+    return !!this.ownSetting && !this.testCard && this.advanced.speedMmMin == null && this.advanced.powerPercent == null;
+  }
+  /** The engraver settings in use: changes by hand, then a test card's choice, then as recommended. */
+  get settings(): Advanced {
+    const byHand = Object.fromEntries(Object.entries(this.advanced).filter(([, value]) => value != null));
+    return this.usingOwn ? { ...this.ownSetting, ...byHand } : byHand;
+  }
+  /** Keep a speed and power for this material and laser, or forget them with null. */
+  setOwn(setting: OwnSetting | null) {
+    const key = `${this.materialId}:${this.module ?? "5w"}`;
+    const own = { ...this.own };
+    if (setting) own[key] = setting;
+    else delete own[key];
+    this.own = own;
+    localStorage.setItem(OWN_KEY, JSON.stringify(own));
+    if (!this.testCard) this.refresh();
+  }
+  /** Start on a test card for a material. */
+  startTestCard() {
+    if (this.burning || this.tracing) return;
+    this.testCard = "full";
+    this.prepared = null;
+    this.squares = [];
+    this.outcome = null;
+    this.notice = null;
+    this.showEngraver = false;
+    this.step = "Material";
+    this.reached = STEPS.indexOf("Material");
+    this.refresh();
+  }
+  chooseCard(kind: CardKind) {
+    this.testCard = kind;
+    this.refresh();
+  }
+  /** Leave the test card for the picture chosen before it. */
+  keepPicture() {
+    this.testCard = null;
+    this.prepared = null;
+    this.reached = Math.max(this.reached, STEPS.indexOf("Style"));
+    this.go("Style");
+  }
 
   get styles() {
     return this.isDesign
@@ -252,6 +332,83 @@ class Work {
       depth: this.prepared.height_mm / deep,
     };
   }
+  /** The faint dot is being kept on while the head is still. */
+  dotOn = $state(false);
+  #dotTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Keep the faint dot lit for lining up a piece, or put it out. It goes out by itself after two minutes. */
+  async keepDot(on: boolean, gogglesOn = false) {
+    if (this.#dotTimer) clearTimeout(this.#dotTimer);
+    this.#dotTimer = null;
+    if (!on && !this.dotOn) return;
+    this.dotOn = false;
+    try {
+      await api.keepDot(on, gogglesOn);
+      this.dotOn = on;
+      if (on) this.#dotTimer = setTimeout(() => this.keepDot(false), 120_000);
+    } catch (error) {
+      if (on) this.say(error);
+    }
+  }
+
+  /** The picture against the piece: whether it fits, and the room left at the tightest spot, mm. */
+  get pieceFit() {
+    const piece = this.testCard ? null : this.piece;
+    const picture = this.prepared;
+    if (!piece || !picture) return null;
+    const [w, h] = [picture.width_mm, picture.height_mm];
+    if (piece.shape === "rectangle") {
+      const spare = Math.min(piece.widthMm - w, piece.heightMm - h) / 2;
+      return { fits: spare >= -0.05, spareMm: spare };
+    }
+    // The picture's corners are what reach furthest toward a round edge.
+    const reach = Math.hypot(w / piece.widthMm, h / piece.heightMm);
+    const spare = piece.shape === "circle" ? (piece.widthMm - Math.hypot(w, h)) / 2 : null;
+    return { fits: reach <= 1.0005, spareMm: spare };
+  }
+  /** The piece and the picture on it, for the previews: sizes as parts of the piece. */
+  get onPiece() {
+    const piece = this.testCard ? null : this.piece;
+    const picture = this.prepared;
+    if (!piece || !picture) return null;
+    return { round: piece.shape !== "rectangle", ratio: piece.widthMm / piece.heightMm, wide: picture.width_mm / piece.widthMm, high: picture.height_mm / piece.heightMm };
+  }
+  /** The piece on the bed under the head, each from 0 to 1, for the model of the engraver. */
+  get pieceOnBed() {
+    const bed = this.machine?.bed;
+    const centre = this.centre;
+    const piece = this.testCard ? null : this.piece;
+    if (!bed || !centre || !piece) return null;
+    const [wide, deep] = [bed.max_x - bed.min_x, bed.max_y - bed.min_y];
+    return {
+      across: (centre.x - bed.min_x) / wide,
+      back: (centre.y - bed.min_y) / deep,
+      width: piece.widthMm / wide,
+      depth: piece.heightMm / deep,
+      round: piece.shape !== "rectangle",
+      color: this.material?.swatch ?? "#d9b382",
+    };
+  }
+  setPiece(piece: Piece | null) {
+    this.piece = piece;
+    this.saved = false;
+  }
+  /** Make the picture as large as sits on the piece, with a little room at the edge. */
+  async fillPiece() {
+    const piece = this.piece;
+    if (!piece) return;
+    const widest =
+      piece.shape === "rectangle"
+        ? Math.min(piece.widthMm, piece.heightMm / this.aspect)
+        : 1 / Math.hypot(1 / piece.widthMm, this.aspect / piece.heightMm);
+    try {
+      const size = await api.sizeFrom("width", widest * 0.94, this.materialId, this.module ?? "5w", this.settings);
+      this.widthMm = size.width_mm;
+      this.saved = false;
+      await this.refresh();
+    } catch (error) {
+      this.say(error);
+    }
+  }
   get condition() {
     if (this.link !== "connected") return this.link === "connecting" ? "Connecting…" : "Not connected";
     if (this.burning) return this.job?.paused ? "Engraving, paused" : "Engraving";
@@ -294,7 +451,8 @@ class Work {
     if (this.tracing) return "Wait for the laser head to finish showing where the picture will go.";
     const index = STEPS.indexOf(to);
     if (index === 0) return null;
-    if (!this.hasPicture) return "Choose a picture first.";
+    if (!this.hasPicture && !this.testCard) return "Choose a picture first.";
+    if (this.testCard && !this.steps.includes(to)) return "A test card has no look to choose.";
     if (index > this.reached) return "Finish the steps before this one first.";
     if (index >= STEPS.indexOf("Place") && !this.module) return "Say which laser is on your engraver first, on the Material step.";
     if (index >= STEPS.indexOf("Check") && !this.ready) return "The engraver has to be connected and ready first. See the Place step.";
@@ -320,16 +478,15 @@ class Work {
   }
 
   next() {
-    const index = STEPS.indexOf(this.step);
-    const to = STEPS[index + 1];
+    const to = this.steps[this.steps.indexOf(this.step) + 1];
     if (!to) return;
     // Moving on is how a step becomes reached.
-    this.reached = Math.max(this.reached, index + 1);
+    this.reached = Math.max(this.reached, STEPS.indexOf(to));
     this.go(to);
   }
 
   back() {
-    const to = STEPS[STEPS.indexOf(this.step) - 1];
+    const to = this.steps[this.steps.indexOf(this.step) - 1];
     if (to) this.go(to);
   }
 
@@ -358,6 +515,7 @@ class Work {
     this.notice = null;
     try {
       const opened = await api.loadPicture(path);
+      this.testCard = null;
       // Each kind starts on the style that suits it best.
       if (opened.lines_only) this.style = "outline";
       else if (opened.design) this.style = "bold";
@@ -390,7 +548,7 @@ class Work {
   /** The choices as they stand, as the engraving is worked out from them. */
   jobFor(style: Style = this.style): Job {
     const appearance = { ...this.appearance, removeBackground: this.appearance.removeBackground && this.canCutOut && !this.isDesign };
-    return { style, widthMm: this.widthMm, material: this.materialId, module: this.module ?? "5w", appearance, advanced: { ...this.advanced } };
+    return { style, widthMm: this.widthMm, material: this.materialId, module: this.module ?? "5w", appearance, advanced: this.settings };
   }
 
   /** One at a time, in the order asked: the last one worked out is the one engraved. */
@@ -415,6 +573,7 @@ class Work {
 
   /** Work the engraving out again for the choices as they stand. */
   async refresh() {
+    if (this.testCard) return this.#refreshCard();
     if (!this.hasPicture) return;
     try {
       const prepared = await this.#prepare(this.jobFor());
@@ -428,6 +587,25 @@ class Work {
       if (this.step === "Check") this.finished = await this.#queue.then(() => api.finishedLook());
       await this.checkFit();
     } catch (error) {
+      this.say(error);
+    }
+  }
+
+  /** Make the test card again for the material, laser and size as they stand. */
+  async #refreshCard() {
+    const date = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+    const [kind, material, module] = [this.testCard ?? "full", this.materialId, this.module ?? "5w"];
+    try {
+      const made = this.#queue.then(() => api.prepareTestCard(kind, material, module, date));
+      this.#queue = made.catch(() => {});
+      const card = await made;
+      this.prepared = card.prepared;
+      this.squares = card.squares;
+      // The card's picture already shows how dark each part should come out.
+      this.finished = card.prepared.preview;
+      await this.checkFit();
+    } catch (error) {
+      this.prepared = null;
       this.say(error);
     }
   }
@@ -525,7 +703,7 @@ class Work {
       await api.saveProject(path, {
         name,
         note: this.note,
-        choices: { style: this.style, widthMm: this.widthMm, material: this.materialId, module: this.module, appearance: { ...this.appearance } },
+        choices: { style: this.style, widthMm: this.widthMm, material: this.materialId, module: this.module, appearance: { ...this.appearance }, piece: this.piece },
         advanced: this.advancedChanged ? { ...this.advanced } : null,
       });
       this.project = { path, name, history: this.project?.path === path ? this.project.history : [] };
@@ -542,6 +720,7 @@ class Work {
     this.notice = null;
     try {
       const opened = await api.openProject(path);
+      this.testCard = null;
       this.isDesign = opened.picture.design;
       this.linesOnly = opened.picture.lines_only;
       this.aspect = opened.picture.aspect;
@@ -549,6 +728,7 @@ class Work {
       this.style = opened.choices.style;
       this.appearance = { ...usualAppearance, ...opened.choices.appearance };
       this.widthMm = opened.choices.widthMm;
+      this.piece = opened.choices.piece ?? null;
       if (opened.choices.material && this.materials.some((m) => m.id === opened.choices.material)) this.materialId = opened.choices.material;
       if (opened.choices.module) this.module = opened.choices.module;
       this.advanced = Object.fromEntries(Object.entries(opened.advanced).filter(([, value]) => value != null)) as Advanced;
@@ -648,7 +828,7 @@ class Work {
 
   /** Add a real engraving to the saved project's history. Practice runs are not kept. */
   #noteBurn(finished: boolean) {
-    if (this.practice || !this.project) return;
+    if (this.practice || !this.project || this.testCard) return;
     api.recordBurn(this.#elapsedSecs / 60, finished).catch(this.say);
   }
 
@@ -692,6 +872,7 @@ class Work {
    * finds its starting corner, then goes on to the home spot.
    */
   home = () => {
+    this.dotOn = false;
     this.parked = null;
     this.notice = null;
     if (this.lost || !this.homeSpot) {
@@ -731,9 +912,18 @@ class Work {
     if (centre && (centre.across !== 0 || centre.up !== 0)) this.showPoint(0, 0);
   }
 
+  /** Trace the edge of the piece itself, so it can be slid into place under the head. */
+  showPieceEdge(faintDot: boolean, gogglesOn: boolean) {
+    const piece = this.piece;
+    return piece ? this.showOutline(faintDot, gogglesOn, { ...piece }) : Promise.resolve();
+  }
+
   /** Trace the edge of the picture, from its middle. */
-  async showOutline(faintDot: boolean, gogglesOn: boolean) {
+  async showOutline(faintDot: boolean, gogglesOn: boolean, piece: Piece | null = null) {
     this.notice = null;
+    // Tracing puts the standing dot out.
+    if (this.#dotTimer) clearTimeout(this.#dotTimer);
+    this.dotOn = false;
     try {
       const centre = this.centre;
       if (centre && (centre.across !== 0 || centre.up !== 0)) {
@@ -746,13 +936,14 @@ class Work {
         }
       }
       if (this.machine) this.#tracingFrom = { x: this.machine.x, y: this.machine.y, when: Date.now() };
-      await api.showOutline(faintDot, gogglesOn);
+      await (piece ? api.showPieceEdge(piece, faintDot, gogglesOn) : api.showOutline(faintDot, gogglesOn));
     } catch (error) {
       this.say(error);
     }
   }
 
   startBurn() {
+    this.dotOn = false;
     this.outcome = null;
     this.notice = null;
     api.startBurn().catch(this.say);
@@ -761,6 +952,8 @@ class Work {
   startOver() {
     this.outcome = null;
     this.goggles = false;
+    if (this.testCard) this.prepared = null;
+    this.testCard = null;
     this.step = "Pick";
   }
 }

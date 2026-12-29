@@ -122,6 +122,17 @@ export interface Prepared {
   recommended_power_percent: number;
 }
 
+/** One square of a test card: where it is on the card, each from 0 to 1, and how it was engraved. */
+export interface Square {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  speed_mm_min: number;
+  power_percent: number;
+}
+export type CardKind = "small" | "full";
+
 export interface Sized {
   width_mm: number;
   height_mm: number;
@@ -135,6 +146,13 @@ export interface PictureInfo {
   lines_only: boolean;
 }
 
+/** The piece being engraved: its shape and size. A circle has both sizes the same. */
+export interface Piece {
+  shape: "rectangle" | "circle" | "oval";
+  widthMm: number;
+  heightMm: number;
+}
+
 /** The choices kept in a saved project. */
 export interface Choices {
   style: Style;
@@ -142,6 +160,7 @@ export interface Choices {
   material: string | null;
   module: Module | null;
   appearance: Appearance;
+  piece?: Piece | null;
 }
 
 export interface Burned {
@@ -186,6 +205,8 @@ export const api = {
   prepare: (job: Job) => invoke<Prepared>("prepare", { job }),
   sizeFrom: (side: "width" | "height", typedMm: number, material: string, module: Module, advanced: Advanced) =>
     invoke<Sized>("size_from", { side, typedMm, material, module, advanced }),
+  prepareTestCard: (kind: CardKind, material: string, module: Module, date: string) =>
+    invoke<{ prepared: Prepared; squares: Square[] }>("prepare_test_card", { kind, material, module, date }),
   fits: () => invoke<void>("fits"),
   /** A picture of how the engraving should come out with the settings in use. */
   finishedLook: () => invoke<string>("finished_look"),
@@ -203,6 +224,10 @@ export const api = {
   unlock: () => invoke<void>("unlock"),
   /** Trace the edge of the engraving. The faint dot needs goggles confirmed. */
   showOutline: (faintDot = false, gogglesOn = false) => invoke<void>("show_outline", { faintDot, gogglesOn }),
+  /** Trace the edge of the piece itself, centred on the head. */
+  showPieceEdge: (piece: Piece, faintDot = false, gogglesOn = false) => invoke<void>("show_piece_edge", { piece, faintDot, gogglesOn }),
+  /** Keep the faint dot lit while the head is still, or put it out. Needs goggles confirmed. */
+  keepDot: (on: boolean, gogglesOn = false) => invoke<void>("keep_dot", { on, gogglesOn }),
   startBurn: () => invoke<void>("start_burn"),
   returnToStart: () => invoke<void>("return_to_start"),
   pause: () => invoke<void>("pause"),

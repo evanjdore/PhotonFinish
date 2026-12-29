@@ -55,6 +55,11 @@ const FRAME_SPEED: f64 = 3000.0;
 /// controller's S units (0–1000): 1 % of full power. On the real engraver 3 % was
 /// plainly visible and judged too bright.
 pub const FAINT_DOT_POWER: f64 = 10.0;
+/// Power of the dot kept on while the head is still, for lining a piece up under it:
+/// 0.1 % of full power, the least the controller can be asked for. Dimmer than the
+/// tracing dot because it rests on one spot. Whether the laser lights at all this low
+/// has to be seen on the real engraver; raise it a step at a time if it stays dark.
+pub const STANDING_DOT_POWER: f64 = 1.0;
 /// The most the faint dot may ever be, whatever asks for it: 3 % of full power.
 pub const FAINT_DOT_LIMIT: f64 = 30.0;
 
@@ -89,6 +94,72 @@ pub fn frame(width_mm: f64, height_mm: f64, dot_power: Option<f64>) -> Result<Ve
         format!("G0 X{half_w} Y{half_h}"),
         "G90".into(),
     ])
+}
+
+/// The shape of the piece being engraved, as the person described it.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PieceShape {
+    Rectangle,
+    Circle,
+    Oval,
+}
+
+/// How many straight steps a round edge is drawn in.
+const ROUND_STEPS: usize = 96;
+
+/// Moves that trace the edge of a piece `width` × `height` mm, centred on the head,
+/// ending back where they began. The faint dot follows the same rules as in [`frame`].
+pub fn piece_edge(shape: PieceShape, width_mm: f64, height_mm: f64, dot_power: Option<f64>) -> Result<Vec<String>, String> {
+    if shape == PieceShape::Rectangle {
+        return frame(width_mm, height_mm, dot_power);
+    }
+    if dot_power.is_some_and(|power| !(power > 0.0 && power <= FAINT_DOT_LIMIT)) {
+        return Err("The faint dot cannot be made that bright.".into());
+    }
+    // Every point is rounded where it lies, and each move is the difference of two
+    // rounded points, so the steps cannot drift and the last one closes the loop.
+    let round = |v: f64| (v * 100.0).round() / 100.0;
+    let mut points: Vec<(f64, f64)> = (0..=ROUND_STEPS)
+        .map(|step| {
+            let angle = std::f64::consts::PI + std::f64::consts::TAU * (step % ROUND_STEPS) as f64 / ROUND_STEPS as f64;
+            (round(width_mm / 2.0 * angle.cos()), round(height_mm / 2.0 * angle.sin()))
+        })
+        .collect();
+    points.push((0.0, 0.0));
+    let step = |from: (f64, f64), to: (f64, f64)| {
+        let mut text = String::new();
+        for (axis, delta) in [("X", to.0 - from.0), ("Y", to.1 - from.1)] {
+            let delta = number(delta);
+            if delta != "0" {
+                text.push_str(&format!(" {axis}{delta}"));
+            }
+        }
+        text
+    };
+    let mut lines: Vec<String> = match dot_power {
+        Some(_) => vec!["G21".into(), "G91".into(), "M5".into()],
+        None => vec!["M5".into(), "G21".into(), "G91".into()],
+    };
+    let mut at = (0.0, 0.0);
+    for (index, &to) in points.iter().enumerate() {
+        let moved = step(at, to);
+        at = to;
+        let (first, last) = (index == 0, index == points.len() - 1);
+        if let (Some(_), true) = (dot_power, last) {
+            lines.push("M5".into());
+        }
+        if !moved.is_empty() {
+            let travel = dot_power.is_some() && (first || last);
+            let speed = if (first && dot_power.is_none()) || (index == 1 && dot_power.is_some()) { format!(" F{FRAME_SPEED:.0}") } else { String::new() };
+            lines.push(format!("{}{moved}{speed}", if travel { "G0" } else { "G1" }));
+        }
+        if let (Some(power), true) = (dot_power, first) {
+            lines.push(format!("M4 S{power:.0}"));
+        }
+    }
+    lines.push("G90".into());
+    Ok(lines)
 }
 
 /// The outline with the laser off throughout.
@@ -184,6 +255,36 @@ mod tests {
         }
         let [x, y] = sim.position();
         assert!(x.abs() < 1e-9 && y.abs() < 1e-9, "ended at {x}, {y}");
+    }
+
+    #[test]
+    fn a_round_edge_is_traced_without_burning_and_comes_back() {
+        for shape in [PieceShape::Circle, PieceShape::Oval] {
+            let sim = testing::replay(piece_edge(shape, 76.2, 50.0, None).unwrap());
+            assert_eq!(sim.burn_distance(), 0.0);
+            let [x, y] = sim.position();
+            assert!(x.abs() < 1e-6 && y.abs() < 1e-6, "ended at {x}, {y}");
+        }
+    }
+
+    #[test]
+    fn the_faint_dot_follows_a_round_edge_only() {
+        let lines = piece_edge(PieceShape::Circle, 76.2, 76.2, Some(FAINT_DOT_POWER)).unwrap();
+        assert_eq!(lines.iter().rev().find(|l| l.starts_with('M')).map(String::as_str), Some("M5"));
+        let sim = testing::replay(lines);
+        // Nearly the rim of the circle, and every lit point on it.
+        let rim = std::f64::consts::PI * 76.2;
+        assert!((sim.burn_distance() - rim).abs() < 0.5, "{}", sim.burn_distance());
+        for burn in sim.burns() {
+            assert_eq!(burn.power, FAINT_DOT_POWER);
+            for end in [burn.from, burn.to] {
+                assert!((end[0].hypot(end[1]) - 38.1).abs() < 0.02, "{burn:?}");
+            }
+        }
+        let [x, y] = sim.position();
+        assert!(x.abs() < 1e-6 && y.abs() < 1e-6, "ended at {x}, {y}");
+        assert!(piece_edge(PieceShape::Oval, 80.0, 50.0, Some(FAINT_DOT_LIMIT + 1.0)).is_err());
+        assert_eq!(piece_edge(PieceShape::Rectangle, 80.0, 50.0, None).unwrap(), frame(80.0, 50.0, None).unwrap());
     }
 
     #[test]

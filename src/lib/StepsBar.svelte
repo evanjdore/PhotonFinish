@@ -5,9 +5,9 @@
 </script>
 
 <ol class="steps" aria-label="Steps">
-  {#each STEPS as name, index}
+  {#each work.steps as name, index}
     {@const reason = work.whyNot(name)}
-    <li class={{ current: name === work.step && !work.showEngraver, done: work.reached >= index && name !== work.step }}>
+    <li class={{ current: name === work.step && !work.showEngraver, done: work.reached >= STEPS.indexOf(name) && name !== work.step }}>
       <button
         aria-current={name === work.step ? "step" : undefined}
         aria-disabled={reason ? "true" : undefined}

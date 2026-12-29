@@ -23,7 +23,7 @@
 </script>
 
 <section class="split">
-  <div class="frame tall"><Preview image={work.prepared?.preview ?? null} swatch={work.material?.swatch} texture={work.texture} label="Preview of the engraving" /></div>
+  <div class="frame tall"><Preview image={work.prepared?.preview ?? null} swatch={work.material?.swatch} texture={work.texture} piece={work.onPiece} label="Preview of the engraving" /></div>
   <div class="panel">
     <h2>Fine-tune the look</h2>
     <div class="sliders">

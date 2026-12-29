@@ -11,6 +11,7 @@ pub mod machine;
 pub mod materials;
 pub mod placement;
 pub mod project;
+pub mod testcard;
 
 use art::picture::Picture;
 use art::Style;
@@ -75,7 +76,13 @@ struct App {
     /// Where the last arrow press sent the head, and when. Quick presses queue up, so
     /// the next one is measured from here rather than from where the head has got to.
     jog_target: Mutex<Option<((f64, f64), std::time::Instant)>>,
+    /// Set while the faint dot is being kept on with the head still: which lighting
+    /// this is, so that an old timer cannot put out a newer one.
+    dot: Mutex<Option<u64>>,
 }
+
+/// How long the faint dot may stay on with the head still before it puts itself out.
+const DOT_TIME: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// A picture's own file: what it was called and every byte of it.
 struct Source {
@@ -106,6 +113,13 @@ impl App {
                 parked.centre
             }
             _ => (snapshot.x, snapshot.y),
+        }
+    }
+
+    /// Put out the faint dot if it is being kept on.
+    fn dot_off(&self) {
+        if self.dot.lock().unwrap().take().is_some() {
+            let _ = self.with_link(|link| link.standing_dot(None));
         }
     }
 
@@ -201,6 +215,7 @@ fn connect(app: AppHandle, state: State<App>, port: Option<String>, practice: bo
 
 #[tauri::command]
 fn disconnect(state: State<App>) {
+    state.dot_off();
     *state.link.lock().unwrap() = None;
 }
 
@@ -580,6 +595,52 @@ fn prepare(app: AppHandle, state: State<App>, job: Job) -> Reply<Prepared> {
     Ok(prepared)
 }
 
+#[derive(Serialize)]
+struct TestCard {
+    prepared: Prepared,
+    /// The power and speed squares, for choosing the one that came out best.
+    squares: Vec<testcard::Square>,
+}
+
+/// Make a test card for a material and remember it as the job to run. It is always
+/// made from the settings PhotonFinish recommends, whatever has been changed by hand.
+#[tauri::command(async)]
+fn prepare_test_card(state: State<App>, kind: testcard::Kind, material: String, module: Module, date: String) -> Reply<TestCard> {
+    let material = materials::find(&material).ok_or("Choose a material first.")?;
+    let (usual_speed, usual_power) = (material.speed(module), material.power(module) / 10.0);
+    let laser = match module {
+        Module::FiveWatt => "5 watt laser",
+        Module::TenWatt => "10 watt laser",
+    };
+    // Only a date is engraved: keep whatever is passed short and plain.
+    let date: String = date.chars().filter(|c| c.is_alphanumeric() || " ,./-".contains(*c)).take(24).collect();
+    let card = testcard::make(kind, &format!("{} · {laser}", material.name), &date, usual_speed, usual_power)?;
+    let program = card.program;
+    let bed = state.bed_mm();
+    if 2.0 * program.reach_x_mm > bed.0 || 2.0 * program.reach_y_mm > bed.1 {
+        return Err(match kind {
+            testcard::Kind::Full => "The full test card is too big for this engraver. Choose the small card.".into(),
+            testcard::Kind::Small => "The test card is too big for this engraver.".into(),
+        });
+    }
+    let prepared = Prepared {
+        preview: data_url(&card.preview),
+        width_mm: program.width_mm,
+        height_mm: program.height_mm,
+        minutes: program.seconds / 60.0,
+        max_width_mm: program.width_mm,
+        min_width_mm: program.width_mm,
+        resolved: Advanced::default().resolve(usual_speed, usual_power),
+        run_up_mm: card.run_up_mm,
+        recommended_speed_mm_min: usual_speed,
+        recommended_power_percent: usual_power,
+    };
+    // A test card has no picture to save or to picture finished.
+    *state.ready.lock().unwrap() = None;
+    *state.program.lock().unwrap() = Some(program);
+    Ok(TestCard { prepared, squares: card.squares })
+}
+
 /// A likeness of the finished engraving for the last `prepare`: how dark it should come
 /// out with the speed, power, passes and line spacing in use.
 #[tauri::command(async)]
@@ -666,6 +727,7 @@ fn jog_cancel(state: State<App>) -> Reply<()> {
 
 #[tauri::command]
 fn home(state: State<App>) -> Reply<()> {
+    state.dot_off();
     *state.jog_target.lock().unwrap() = None;
     *state.parked.lock().unwrap() = None;
     state.with_link(Controller::home)
@@ -760,6 +822,7 @@ fn show_outline(state: State<App>, faint_dot: bool, goggles_on: bool) -> Reply<(
         return Err("Put your goggles on first: the laser will be on, dimly.".into());
     }
     let lines = job::frame(program.width_mm, program.height_mm, faint_dot.then_some(job::FAINT_DOT_POWER))?;
+    state.dot_off();
     *state.jog_target.lock().unwrap() = None;
     state.with_link(|link| {
         let snapshot = link.snapshot();
@@ -770,12 +833,81 @@ fn show_outline(state: State<App>, faint_dot: bool, goggles_on: bool) -> Reply<(
     })?
 }
 
+/// Trace the edge of the piece itself, centred on the head, so the piece can be slid
+/// into place under it. The faint dot follows the same rules as for the picture.
+#[tauri::command]
+fn show_piece_edge(state: State<App>, piece: project::Piece, faint_dot: bool, goggles_on: bool) -> Reply<()> {
+    if !piece.sensible() {
+        return Err("Type the size of your piece first.".into());
+    }
+    if faint_dot && !goggles_on {
+        return Err("Put your goggles on first: the laser will be on, dimly.".into());
+    }
+    let lines = job::piece_edge(piece.shape, piece.width_mm, piece.height_mm, faint_dot.then_some(job::FAINT_DOT_POWER))?;
+    state.dot_off();
+    *state.jog_target.lock().unwrap() = None;
+    state.with_link(|link| {
+        let snapshot = link.snapshot();
+        if snapshot.needs_home {
+            return Err("The engraver has to find its starting corner first.".into());
+        }
+        state.at_the_middle(&snapshot)?;
+        if let Some(bed) = link.bed() {
+            if piece.width_mm > bed.width() || piece.height_mm > bed.height() {
+                return Err("Your piece is larger than the engraver can reach, so its edge cannot be shown.".into());
+            }
+            placement::fit(bed, (snapshot.x, snapshot.y), piece.width_mm / 2.0, piece.height_mm / 2.0)
+                .map_err(|message| message.replace("The picture would", "The edge of your piece would"))?;
+        }
+        link.run(JobKind::Frame, lines);
+        Ok(())
+    })?
+}
+
+/// Keep the faint dot lit while the head is still or moved with the arrows, so a piece
+/// can be lined up under it, or put it out. Its brightness is fixed here, goggles must
+/// be confirmed, and it puts itself out after [`DOT_TIME`].
+#[tauri::command]
+fn keep_dot(app: AppHandle, state: State<App>, on: bool, goggles_on: bool) -> Reply<()> {
+    if !on {
+        state.dot_off();
+        return Ok(());
+    }
+    if !goggles_on {
+        return Err("Put your goggles on first: the laser will be on, dimly.".into());
+    }
+    static LIGHTINGS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let this = LIGHTINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    state.with_link(|link| {
+        let snapshot = link.snapshot();
+        if snapshot.needs_home {
+            return Err("The engraver has to find its starting corner first.".to_string());
+        }
+        if snapshot.state != MachineState::Idle || snapshot.job.is_some() {
+            return Err("Wait for the laser head to stop first.".to_string());
+        }
+        link.standing_dot(Some(job::STANDING_DOT_POWER.min(job::FAINT_DOT_POWER)));
+        Ok(())
+    })??;
+    *state.dot.lock().unwrap() = Some(this);
+    std::thread::spawn(move || {
+        use tauri::Manager;
+        std::thread::sleep(DOT_TIME);
+        let state = app.state::<App>();
+        if *state.dot.lock().unwrap() == Some(this) {
+            state.dot_off();
+        }
+    });
+    Ok(())
+}
+
 /// Start engraving the prepared picture.
 #[tauri::command]
 fn start_burn(state: State<App>) -> Reply<()> {
     let program = state.program.lock().unwrap();
     let program = program.as_ref().ok_or("Choose a picture first.")?;
     let lines = program.lines.clone();
+    state.dot_off();
     *state.jog_target.lock().unwrap() = None;
     state.with_link(|link| {
         let snapshot = link.snapshot();
@@ -942,6 +1074,7 @@ fn open_project(app: AppHandle, state: State<App>, path: String) -> Reply<Opened
         picture,
         choices: project::Choices {
             appearance: manifest.choices.appearance.clamped(),
+            piece: manifest.choices.piece.filter(project::Piece::sensible),
             ..manifest.choices
         },
         advanced,
@@ -1008,6 +1141,9 @@ pub fn run() {
             unlock,
             can_home,
             show_outline,
+            show_piece_edge,
+            prepare_test_card,
+            keep_dot,
             start_burn,
             return_to_start,
             pause,
@@ -1018,6 +1154,13 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("PhotonFinish could not start")
         .run(|_app, _event| {
+            // Closing the program hangs up on the engraver, which puts the laser out.
+            if let tauri::RunEvent::Exit = &_event {
+                use tauri::Manager;
+                let state = _app.state::<App>();
+                state.dot_off();
+                *state.link.lock().unwrap() = None;
+            }
             // A file double-clicked in Finder, or dropped on the icon, arrives this way.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = &_event {

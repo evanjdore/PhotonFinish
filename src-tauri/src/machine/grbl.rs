@@ -189,6 +189,19 @@ impl Controller {
         self.send(Command::Line(format!("$J=G53G90G21X{x:.2}Y{y:.2}F{feed_mm_min:.0}")));
     }
 
+    /// Light the laser at `power` (the controller's S units) while the head is still or
+    /// being nudged, or put it out with `None`. Grbl's laser mode only lights the beam
+    /// in a cutting motion mode, so that mode is chosen first; no move is made.
+    pub fn standing_dot(&self, power: Option<f64>) {
+        match power {
+            Some(power) => {
+                self.send(Command::Line("G1 F1000".into()));
+                self.send(Command::Line(format!("M3 S{power:.0}")));
+            }
+            None => self.send(Command::Line("M5".into())),
+        }
+    }
+
     pub fn jog_cancel(&self) {
         self.send(Command::JogCancel);
     }
@@ -328,7 +341,13 @@ impl Worker {
     fn step(&mut self) -> Result<bool, &'static str> {
         loop {
             match self.inbox.try_recv() {
-                Ok(Command::Shutdown) | Err(mpsc::TryRecvError::Disconnected) => return Ok(false),
+                Ok(Command::Shutdown) | Err(mpsc::TryRecvError::Disconnected) => {
+                    // Never leave the laser lit behind us, however dimly.
+                    if self.job.is_none() {
+                        let _ = self.wire.write(b"M5\n");
+                    }
+                    return Ok(false);
+                }
                 Ok(command) => self.obey(command).map_err(|_| messages::DISCONNECTED)?,
                 Err(mpsc::TryRecvError::Empty) => break,
             }

@@ -1,12 +1,19 @@
 <script lang="ts">
+  import PieceBoxes from "../PieceBoxes.svelte";
   import Preview from "../Preview.svelte";
   import { describeSize, describeTime, work } from "../work.svelte";
 </script>
 
 <section class="split">
-  <div class="frame tall"><Preview image={work.prepared?.preview ?? null} swatch={work.material?.swatch} texture={work.texture} label="Preview of the engraving" /></div>
+  <div class="frame tall"><Preview image={work.prepared?.preview ?? null} swatch={work.material?.swatch} texture={work.texture} piece={work.onPiece} label="Preview of the engraving" /></div>
   <div class="panel">
-    <h2>What are you engraving on?</h2>
+    {#if work.testCard}
+      <h2>Test a material</h2>
+      <p>This engraves a card of small squares on a spare bit of the material, each square at a different power and speed. Afterwards you pick the square that came out best, and PhotonFinish uses it for that material from then on.</p>
+      <h3>What are you testing?</h3>
+    {:else}
+      <h2>What are you engraving on?</h2>
+    {/if}
     <div class="chips">
       {#each work.materials as each}
         <button class={["chip", { chosen: work.materialId === each.id }]} aria-pressed={work.materialId === each.id} onclick={() => { work.materialId = each.id; work.refresh(); }}>
@@ -15,6 +22,14 @@
       {/each}
     </div>
     {#if work.material?.note}<p class="tip">{work.material.note}</p>{/if}
+    {#if work.testCard}
+      <h3>Which card?</h3>
+      <div class="chips">
+        <button class={["chip", { chosen: work.testCard === "full" }]} aria-pressed={work.testCard === "full"} onclick={() => work.chooseCard("full")}>Full card</button>
+        <button class={["chip", { chosen: work.testCard === "small" }]} aria-pressed={work.testCard === "small"} onclick={() => work.chooseCard("small")}>Small card</button>
+      </div>
+      <p class="hint">{work.testCard === "full" ? "Fifty squares, plus lettering, line, spacing and shading samples and a ruler." : "Fifteen squares only. Quicker, and fits on a small offcut."}</p>
+    {:else}
     <div class="background">
       {#if work.ownBackground}
         <span class="hint">The preview is shown on your own photo.</span>
@@ -26,6 +41,9 @@
         </button>
       {/if}
     </div>
+
+    <PieceBoxes />
+    {/if}
 
     <h3>Which laser is on your engraver?</h3>
     <div class="chips">
