@@ -6,7 +6,7 @@ A simple, friendly program for engraving pictures with a **Comgrow Comgo Z1** la
 
 My grandmother got this laser engraver last year, but the available programs were to complicated for her to use it. I made this program so that it makes the process simpler and with a nicer GUI.
 
-Photon Finish is for people who want to engrave a photo or a logo without learning laser software. It asks one plain question at a time, shows you what the result will look like, and takes the laser's speed and power from the Comgo Z1 manual so there are no numbers to know. It runs on Mac and on Windows 10 or newer.
+Photon Finish is for people who want to engrave a photo or a logo without learning laser software. It asks one plain question at a time, shows you what the result will look like, and takes the laser's speed and power from the Comgo Z1 manual so there are no numbers to know. It runs on Mac and on Windows 10 or 11.
 
 > **Status: early.** Photon Finish has connected to, moved and engraved wood with one real Comgo Z1, from a Mac. The settings for the other materials have not been tried on a real piece, and the Windows version has not yet been run on a real Windows computer. Try a scrap piece first, and never leave the engraver running unattended.
 
@@ -34,14 +34,14 @@ The guide walks through a whole engraving with a screenshot of every step. Read 
 
 ## Installing
 
-Download one file from the [Releases page](https://github.com/evanjdore/photon-finish/releases) (open the newest release and look under **Assets**).
+Download one file from the [newest release](https://github.com/evanjdore/photon-finish/releases/latest), under **Assets**.
 
 ### Mac
 
 1. Download the file ending in `.dmg`. One file works on both Apple silicon and Intel Macs.
 2. Open it, and drag **Photon Finish** onto the **Applications** folder in the window that appears.
-3. Open **Applications** (or Launchpad) and open Photon Finish. Its icon stays there from now on.
-4. The first time only, the Mac says it cannot check the app. Close that warning, open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+3. Open **Applications** (or Launchpad) and open Photon Finish. The first time, the Mac refuses and says it cannot check the app. Close that warning.
+4. Open **System Settings → Privacy & Security**, scroll down to the line about Photon Finish and press **Open Anyway**. This is needed once; after that it opens like any other app and stays in Applications.
 
 ### Windows 10 or 11
 
@@ -66,7 +66,7 @@ Seven steps, with Back and Next at the bottom. Any step you have reached can be 
 6. **Check**: read everything back, and save the project if you like.
 7. **Burn**: goggles on, press Start. Pause or Stop at any time.
 
-See [Your first engraving](docs/walkthrough.html) in the guide.
+See [Your first engraving](https://evanjdore.github.io/photon-finish/walkthrough.html) in the guide.
 
 ## Safety
 
@@ -76,7 +76,7 @@ A laser engraver can start fires and damage eyesight.
 - Never leave the engraver running on its own.
 - Use it in a well-ventilated room.
 
-Photon Finish helps where it can: Start stays switched off until you confirm your goggles are on, the edge of the picture is traced with the laser off, an engraving that would leave the working area is refused, and any alarm, error or lost connection stops the engraving with the laser off.
+Photon Finish helps where it can: Start stays switched off until you confirm your goggles are on, the edge of the picture is traced with the laser off unless you ask for the faint dot, an engraving that would leave the working area is refused, and any alarm, error or lost connection stops the engraving with the laser off.
 
 ## Building from source
 
