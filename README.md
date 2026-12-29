@@ -2,7 +2,7 @@
 
 # Photon Finish
 
-A simple, friendly program for engraving pictures with a **Comgrow Comgo Z1** laser engraver.
+A simple, friendly program for engraving pictures with a **Comgrow Comgo Z1** laser engraver. Engravers that use the Grbl control language are likely to work, but have not been tested yet.
 
 My grandmother got this laser engraver last year, but the available programs were to complicated for her to use it. I made this program so that it makes the process simpler and with a nicer GUI.
 
