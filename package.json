@@ -1,6 +1,6 @@
 {
   "name": "photon-finish",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A simple, friendly program for running a Comgrow Comgo Z1 laser engraver.",
   "type": "module",
   "scripts": {
