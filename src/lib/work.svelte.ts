@@ -97,7 +97,7 @@ class Work {
   // The saved project this work belongs to, if any.
   project = $state<{ path: string; name: string; history: Burned[] } | null>(null);
   note = $state("");
-  /** A saved project asked for settings Photon Finish would not recommend today. */
+  /** A saved project asked for settings PhotonFinish would not recommend today. */
   recommendationChanged = $state(false);
   saved = $state(false);
 
@@ -346,7 +346,7 @@ class Work {
   }
 
   async chooseProject() {
-    const path = await open({ multiple: false, filters: [{ name: "Photon Finish projects", extensions: ["photon"] }] });
+    const path = await open({ multiple: false, filters: [{ name: "PhotonFinish projects", extensions: ["photon"] }] });
     if (typeof path === "string") await this.openProject(path);
   }
 
@@ -516,7 +516,7 @@ class Work {
     const suggested = `${this.project?.name || withoutEnding(this.pictureName) || "My engraving"}.photon`;
     let path = await save({
       defaultPath: this.project?.path ?? suggested,
-      filters: [{ name: "Photon Finish project", extensions: ["photon"] }],
+      filters: [{ name: "PhotonFinish project", extensions: ["photon"] }],
     });
     if (!path) return;
     if (!isProject(path)) path += ".photon";

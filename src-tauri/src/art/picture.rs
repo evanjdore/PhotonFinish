@@ -24,7 +24,7 @@ pub fn load(path: &Path) -> Result<Picture, String> {
 /// sentences for the person, not for a programmer.
 pub fn open(path: &Path) -> Result<DynamicImage, String> {
     const UNREADABLE: &str =
-        "Photon Finish could not open that picture. Try a JPEG or PNG file.";
+        "PhotonFinish could not open that picture. Try a JPEG or PNG file.";
     let reader = ImageReader::open(path)
         .and_then(|r| r.with_guessed_format())
         .map_err(|_| UNREADABLE.to_string())?;
@@ -33,7 +33,7 @@ pub fn open(path: &Path) -> Result<DynamicImage, String> {
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("heic") || e.eq_ignore_ascii_case("heif"));
         if heic {
-            "That picture is in the iPhone's HEIC format, which Photon Finish cannot open yet. \
+            "That picture is in the iPhone's HEIC format, which PhotonFinish cannot open yet. \
              Save or export it as a JPEG first."
                 .to_string()
         } else {

@@ -40,7 +40,7 @@ pub fn error(code: u32) -> String {
 }
 
 /// Shown when the cable is pulled or the engraver loses power.
-pub const DISCONNECTED: &str = "Photon Finish lost contact with the engraver. Check that it is \
+pub const DISCONNECTED: &str = "PhotonFinish lost contact with the engraver. Check that it is \
      switched on and that the USB cable is plugged in at both ends.";
 
 /// Shown when a port opens but nothing sensible answers.

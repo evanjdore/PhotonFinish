@@ -5,7 +5,7 @@
 A .pth file is a Python pickle, which can run code when opened. This script opens it
 with `weights_only=True`, which refuses anything but plain tensors, and writes the
 safetensors format: an 8-byte header length, a JSON index, then raw little-endian
-float32 data. Photon Finish reads that file directly and never opens a pickle.
+float32 data. PhotonFinish reads that file directly and never opens a pickle.
 
 Needs only PyTorch.
 """

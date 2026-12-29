@@ -37,7 +37,7 @@
   <div class="panel">
     {#if work.link !== "connected"}
       <h2>Connect the engraver</h2>
-      <p>Switch the engraver on and plug its USB cable into this computer. Photon Finish will find it by itself.</p>
+      <p>Switch the engraver on and plug its USB cable into this computer. PhotonFinish will find it by itself.</p>
       <p class="hint">{work.link === "connecting" ? "Connecting…" : "Looking for the engraver…"}</p>
       <button class="quiet" onclick={() => work.startPractice()}>Practice without the engraver</button>
     {:else if work.lost}

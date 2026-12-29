@@ -19,7 +19,7 @@ const FLATNESS: f64 = 0.03 / 400.0;
 /// Size of the small copy used to look at a design's tones when it is opened.
 const GLANCE: u32 = 256;
 
-const UNREADABLE: &str = "Photon Finish could not open that design. It needs to be an SVG file.";
+const UNREADABLE: &str = "PhotonFinish could not open that design. It needs to be an SVG file.";
 const EMPTY: &str = "That design has nothing in it to engrave.";
 
 pub struct Design {

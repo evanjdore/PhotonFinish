@@ -49,7 +49,7 @@ impl Network {
     /// Find the background of a picture.
     pub fn background(&self, colours: &RgbImage) -> Result<Mask, String> {
         const NOTHING: &str =
-            "Photon Finish could not find a subject to keep in this picture, so the background was left in.";
+            "PhotonFinish could not find a subject to keep in this picture, so the background was left in.";
         let small = image::imageops::resize(colours, SIDE as u32, SIDE as u32, image::imageops::FilterType::Triangle);
         let input: Tensor = tract_ndarray::Array4::from_shape_fn((1, 3, SIDE, SIDE), |(_, c, y, x)| {
             (small.get_pixel(x as u32, y as u32).0[c] as f32 / 255.0 - MEAN[c]) / SPREAD[c]

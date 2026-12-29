@@ -1,5 +1,5 @@
 //! Speed and power for each material, from the engraving tables in the COMGO Z1 user
-//! manual (v1.1, "Engraving Parameters"). Photon Finish picks these so nobody has to.
+//! manual (v1.1, "Engraving Parameters"). PhotonFinish picks these so nobody has to.
 
 use serde::{Deserialize, Serialize};
 

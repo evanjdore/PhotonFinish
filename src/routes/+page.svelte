@@ -68,7 +68,7 @@
 
 <div class="app">
   <header>
-    <h1><img src={logo} alt="Photon Finish" /></h1>
+    <h1><img src={logo} alt="PhotonFinish" /></h1>
     <StepsBar />
     <p class={["link", { on: work.link === "connected" }]}>
       {#if work.link === "connected"}

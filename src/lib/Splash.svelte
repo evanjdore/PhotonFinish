@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The startup screen: a laser dot traces the Photon Finish logo, the logo
+  // The startup screen: a laser dot traces the PhotonFinish logo, the logo
   // fills in, and the screen fades away to show the program.
   // The shapes are the paths from Logo_Icon/PhotonFinish_Icon_Logo2.svg.
   import { onMount } from "svelte";
@@ -37,7 +37,7 @@
 <svelte:window onkeydowncapture={skip} />
 
 <div class={["splash", { leaving }]} role="presentation" onclick={skip} onanimationend={faded}>
-  <svg role="img" aria-label="Photon Finish" viewBox="-8 -8 334 116">
+  <svg role="img" aria-label="PhotonFinish" viewBox="-8 -8 334 116">
     <defs>
       <linearGradient id="splash-bowl" x1="52.84" y1="67.76" x2="90.12" y2="8.68" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#5b6cff" />

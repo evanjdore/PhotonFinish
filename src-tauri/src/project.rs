@@ -22,23 +22,23 @@ use crate::art::Style;
 use crate::choices::{Advanced, Appearance, Resolved};
 use crate::materials::Module;
 
-/// The version of the file layout this copy of Photon Finish writes and can read.
+/// The version of the file layout this copy of PhotonFinish writes and can read.
 pub const FORMAT_VERSION: u32 = 1;
 
 const MANIFEST: &str = "manifest.json";
 const BACKGROUND: &str = "background.jpg";
 const THUMBNAIL: &str = "thumbnail.png";
 
-const DAMAGED: &str = "This file is damaged, or it is not a Photon Finish project.";
-const NEWER: &str = "This project was saved by a newer version of Photon Finish. Update Photon Finish to open it.";
+const DAMAGED: &str = "This file is damaged, or it is not a PhotonFinish project.";
+const NEWER: &str = "This project was saved by a newer version of PhotonFinish. Update PhotonFinish to open it.";
 const NO_PICTURE: &str = "This project's picture is missing from the file, so it cannot be opened.";
-const NOT_SAVED: &str = "Photon Finish could not save the project there. Try another folder.";
+const NOT_SAVED: &str = "PhotonFinish could not save the project there. Try another folder.";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Manifest {
     pub format_version: u32,
-    /// The version of Photon Finish that saved the file.
+    /// The version of PhotonFinish that saved the file.
     #[serde(default)]
     pub app_version: String,
     #[serde(default)]
@@ -54,7 +54,7 @@ pub struct Manifest {
     #[serde(default)]
     pub advanced: Option<Advanced>,
     /// What the settings came to when the project was saved. Used on opening, so the
-    /// engraving repeats even if a later Photon Finish recommends something else.
+    /// engraving repeats even if a later PhotonFinish recommends something else.
     #[serde(default)]
     pub resolved: Option<Resolved>,
     #[serde(default)]
@@ -173,7 +173,7 @@ fn write_archive(path: &Path, contents: &Contents) -> Result<(), ()> {
 
 /// Read a project from `path`, with a plain sentence for anything that is wrong with it.
 pub fn read(path: &Path) -> Result<Contents, String> {
-    let file = std::fs::File::open(path).map_err(|_| "Photon Finish could not open that file.".to_string())?;
+    let file = std::fs::File::open(path).map_err(|_| "PhotonFinish could not open that file.".to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|_| DAMAGED.to_string())?;
     let mut entry = |name: &str| -> Option<Result<Vec<u8>, String>> {
         let mut file = archive.by_name(name).ok()?;
@@ -303,7 +303,7 @@ mod tests {
         assert_eq!(engrave(&opened), engrave(&saved));
     }
 
-    /// Write an archive by hand, to make files Photon Finish itself would not.
+    /// Write an archive by hand, to make files PhotonFinish itself would not.
     fn archive(path: &Path, entries: &[(&str, &[u8])]) {
         let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
         for (name, bytes) in entries {

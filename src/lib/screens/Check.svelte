@@ -35,7 +35,7 @@
     <h2>Check everything before you start</h2>
     {#if work.recommendationChanged}
       <p class="tip">
-        This project was saved with engraver settings that differ from what Photon Finish recommends today. It will engrave as it was saved.
+        This project was saved with engraver settings that differ from what PhotonFinish recommends today. It will engrave as it was saved.
         <button class="quiet" onclick={() => work.backToRecommended()}>Use today's recommended settings</button>
       </p>
     {/if}

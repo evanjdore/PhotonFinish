@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The engraver settings Photon Finish normally picks by itself. Only the settings
+  // The engraver settings PhotonFinish normally picks by itself. Only the settings
   // that apply to the chosen style are shown, and anything changed is marked.
   import type { Advanced, Resolved, Shading } from "./api";
   import { work } from "./work.svelte";

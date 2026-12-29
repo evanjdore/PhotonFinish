@@ -157,7 +157,7 @@ export interface Opened {
   picture: PictureInfo;
   choices: Choices;
   advanced: Advanced;
-  /** Photon Finish would recommend different settings today than were saved. */
+  /** PhotonFinish would recommend different settings today than were saved. */
   recommendationChanged: boolean;
   background: string | null;
   history: Burned[];

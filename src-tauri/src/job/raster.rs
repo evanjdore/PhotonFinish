@@ -41,7 +41,7 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// The settings Photon Finish picks when nobody has asked for anything else.
+    /// The settings PhotonFinish picks when nobody has asked for anything else.
     pub const fn recommended(speed_mm_min: f64, power: f64) -> Settings {
         Settings {
             speed_mm_min,

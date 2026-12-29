@@ -7,7 +7,7 @@ use super::{Bitmap, Style};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Shading {
-    /// Fine scattered dots; the method Photon Finish has always used.
+    /// Fine scattered dots; the method PhotonFinish has always used.
     #[default]
     FloydSteinberg,
     /// Smoother than Floyd–Steinberg, spreading each rounding error further.

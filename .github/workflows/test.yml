@@ -1,4 +1,4 @@
-# Runs the core's tests on every push, on both systems Photon Finish ships for.
+# Runs the core's tests on every push, on both systems PhotonFinish ships for.
 name: Test
 
 on:

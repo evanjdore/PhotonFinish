@@ -1,4 +1,4 @@
-//! Photon Finish: a simple way to run a Comgrow Comgo Z1 laser engraver.
+//! PhotonFinish: a simple way to run a Comgrow Comgo Z1 laser engraver.
 //!
 //! [`machine`] talks to the engraver, [`art`] turns a picture into dots, [`job`] turns
 //! dots into moves, and [`materials`] holds the manual's speed and power tables. This
@@ -205,7 +205,7 @@ fn disconnect(state: State<App>) {
 }
 
 /// A picture named when the program was started, as happens when someone drops a file
-/// on the Photon Finish icon or picks "Open with".
+/// on the PhotonFinish icon or picks "Open with".
 #[tauri::command]
 fn startup_picture(state: State<App>) -> Option<String> {
     // macOS hands over a double-clicked file as an event; Windows names it on the
@@ -242,7 +242,7 @@ fn load_picture(state: State<App>, path: String) -> Reply<PictureInfo> {
 /// Make the picture or design at `path` the one being worked on. `name` is what its
 /// file is called as far as the person is concerned.
 fn load(state: &App, path: &std::path::Path, name: String) -> Reply<PictureInfo> {
-    let bytes = std::fs::read(path).map_err(|_| "Photon Finish could not open that file.".to_string())?;
+    let bytes = std::fs::read(path).map_err(|_| "PhotonFinish could not open that file.".to_string())?;
     let (info, design, picture, colours, image) = if art::design::is_design(path) {
         let design = art::design::open(path)?;
         let info = PictureInfo {
@@ -292,7 +292,7 @@ fn background_jpeg(path: &str) -> Reply<Vec<u8>> {
     image
         .to_rgb8()
         .write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 80))
-        .map_err(|_| "Photon Finish could not use that picture as a background.".to_string())?;
+        .map_err(|_| "PhotonFinish could not use that picture as a background.".to_string())?;
     Ok(jpeg)
 }
 
@@ -323,7 +323,7 @@ struct Prepared {
     resolved: Resolved,
     /// The run-up past each end of a sweep that those settings come to, millimetres.
     run_up_mm: f64,
-    /// What Photon Finish recommends for this material.
+    /// What PhotonFinish recommends for this material.
     recommended_speed_mm_min: f64,
     recommended_power_percent: f64,
 }
@@ -352,7 +352,7 @@ fn sketch_weights(app: &AppHandle) -> Option<std::path::PathBuf> {
     path.is_file().then_some(path)
 }
 
-/// Whether this copy of Photon Finish can make pencil drawings.
+/// Whether this copy of PhotonFinish can make pencil drawings.
 #[tauri::command]
 fn can_sketch(app: AppHandle) -> bool {
     sketch_weights(&app).is_some()
@@ -368,7 +368,7 @@ fn cutout_weights(app: &AppHandle) -> Option<std::path::PathBuf> {
     path.is_file().then_some(path)
 }
 
-/// Whether this copy of Photon Finish can take the background out of a picture.
+/// Whether this copy of PhotonFinish can take the background out of a picture.
 #[tauri::command]
 fn can_remove_background(app: AppHandle) -> bool {
     cutout_weights(&app).is_some()
@@ -376,7 +376,7 @@ fn can_remove_background(app: AppHandle) -> bool {
 
 /// The loaded picture with its background blank, the background found on first use.
 fn without_background(app: &AppHandle, state: &App, picture: &Picture) -> Reply<Picture> {
-    const UNAVAILABLE: &str = "Removing the background is not available in this copy of Photon Finish.";
+    const UNAVAILABLE: &str = "Removing the background is not available in this copy of PhotonFinish.";
     let mut cutout = state.cutout.lock().unwrap();
     if cutout.is_none() {
         let network = state
@@ -400,7 +400,7 @@ fn without_background(app: &AppHandle, state: &App, picture: &Picture) -> Reply<
 /// few seconds, so the last one is kept; asking for another level of detail draws it
 /// again, and nothing else (the background that was found stays good).
 fn sketch_of_picture(app: &AppHandle, state: &App, appearance: &Appearance) -> Reply<Picture> {
-    const UNAVAILABLE: &str = "The Sketch style is not available in this copy of Photon Finish.";
+    const UNAVAILABLE: &str = "The Sketch style is not available in this copy of PhotonFinish.";
     let mut sketch = state.sketch.lock().unwrap();
     if let Some((_, sketch)) = sketch.as_ref().filter(|(detail, _)| *detail == appearance.sketch_detail) {
         return Ok(sketch.clone());
@@ -879,7 +879,7 @@ struct Opened {
     /// The engraver settings to use: what was changed by hand, plus anything that has
     /// to be held by hand to engrave as it did when saved.
     advanced: Advanced,
-    /// Whether Photon Finish would recommend different settings today than were saved.
+    /// Whether PhotonFinish would recommend different settings today than were saved.
     recommendation_changed: bool,
     background: Option<String>,
     history: Vec<project::Burned>,
@@ -897,13 +897,13 @@ fn open_project(app: AppHandle, state: State<App>, path: String) -> Reply<Opened
     let folder = app
         .path()
         .app_cache_dir()
-        .map_err(|_| "Photon Finish could not open that project.".to_string())?
+        .map_err(|_| "PhotonFinish could not open that project.".to_string())?
         .join("opened-project");
     let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).map_err(|_| "Photon Finish could not open that project.".to_string())?;
+    std::fs::create_dir_all(&folder).map_err(|_| "PhotonFinish could not open that project.".to_string())?;
     let inside = project::picture_entry(&manifest.picture.file);
     let unpacked = folder.join(inside.replace("images/0", "picture"));
-    std::fs::write(&unpacked, &contents.picture).map_err(|_| "Photon Finish could not open that project.".to_string())?;
+    std::fs::write(&unpacked, &contents.picture).map_err(|_| "PhotonFinish could not open that project.".to_string())?;
     let picture_name = if manifest.picture.original_name.is_empty() {
         manifest.picture.file.rsplit('/').next().unwrap_or_default().to_string()
     } else {
@@ -1016,7 +1016,7 @@ pub fn run() {
             machine_log,
         ])
         .build(tauri::generate_context!())
-        .expect("Photon Finish could not start")
+        .expect("PhotonFinish could not start")
         .run(|_app, _event| {
             // A file double-clicked in Finder, or dropped on the icon, arrives this way.
             #[cfg(target_os = "macos")]

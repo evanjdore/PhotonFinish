@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Shown while a preview is being worked out: the Photon Finish mark being burned in,
+  // Shown while a preview is being worked out: the PhotonFinish mark being burned in,
   // one line at a time, the way the engraver would do it.
 </script>
 

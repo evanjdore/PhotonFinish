@@ -2,7 +2,7 @@
 name = "photon-finish"
 version = "0.1.1"
 description = "A simple, friendly program for running a Comgrow Comgo Z1 laser engraver."
-authors = ["Photon Finish contributors"]
+authors = ["PhotonFinish contributors"]
 edition = "2024"
 license = "MIT"
 

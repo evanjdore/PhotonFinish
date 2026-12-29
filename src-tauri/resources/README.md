@@ -13,7 +13,7 @@
 
 The author has not answered a public question asking her to confirm the licence of
 the weights themselves (issue 25 on the GitHub repository). If that matters for how
-you share Photon Finish, delete `sketch.safetensors`: the app still builds and runs,
+you share PhotonFinish, delete `sketch.safetensors`: the app still builds and runs,
 and simply does not offer the Sketch style.
 
 `u2net.onnx` — the network that finds a picture's subject, for "Remove the background".

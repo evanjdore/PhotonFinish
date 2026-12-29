@@ -1,11 +1,11 @@
-# Photon Finish — build plan
+# PhotonFinish — build plan
 
 A simple, friendly program for running a Comgrow Comgo Z1 laser engraver.
 Built for people who found LaserGRBL too complicated.
 
 ## What "done" looks like
 
-Someone who has never used laser software can open Photon Finish, pick a
+Someone who has never used laser software can open PhotonFinish, pick a
 picture, answer three plain questions, and get a good engraving — without
 ever seeing the words G-code, baud, S-value, dithering or M4.
 
@@ -84,11 +84,11 @@ Never saved: serial port, practice mode, machine state, head position, home spot
 step size, goggles ticks, the faint dot choice, or the generated instructions.
 A newer `formatVersion`, a damaged file or a missing picture each give a plain
 message. Opening restores everything, marks Pick–Material as reached and lands
-on Place. `.photon` is registered as Photon Finish's file type.
+on Place. `.photon` is registered as PhotonFinish's file type.
 
 ## Decisions already made
 
-- **Name:** Photon Finish, everywhere — window title, installer, repository.
+- **Name:** PhotonFinish, everywhere — window title, installer, repository.
 - **Platforms:** Mac first (for development and testing), Windows for the
   grandparents' laptop. One codebase.
 - **Framework:** Tauri 2 — a Rust core with a web-technology interface
@@ -146,7 +146,7 @@ Each stage ends with something that can be run and checked.
   and the GitHub CLI already are).
 - Create the Tauri project and the GitHub repository.
 - Set up GitHub Actions to produce Mac and Windows builds.
-- **Check:** an empty Photon Finish window opens on the Mac, and a Windows
+- **Check:** an empty PhotonFinish window opens on the Mac, and a Windows
   installer comes out of GitHub.
 
 ### Stage 1 — Talk to the machine (and a pretend one)

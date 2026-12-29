@@ -1,4 +1,4 @@
-//! The wire between Photon Finish and a Grbl controller.
+//! The wire between PhotonFinish and a Grbl controller.
 
 use std::io;
 use std::time::Duration;

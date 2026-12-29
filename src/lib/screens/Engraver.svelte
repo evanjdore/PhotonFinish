@@ -29,7 +29,7 @@
       {/if}
     </dl>
     {#if work.link !== "connected"}
-      <p>Switch the engraver on and plug its USB cable into this computer. Photon Finish will find it by itself.</p>
+      <p>Switch the engraver on and plug its USB cable into this computer. PhotonFinish will find it by itself.</p>
       <button class="quiet" onclick={() => work.startPractice()}>Practice without the engraver</button>
     {:else}
       <EngraverControls />

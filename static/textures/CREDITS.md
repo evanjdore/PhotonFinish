@@ -17,4 +17,4 @@ named after the material it stands for and is a reduced copy of a photograph.
 The Unsplash photographs are used under the Unsplash licence.
 
 `acrylic.jpg` and `glass.jpg` are not photographs: both are clear, so there is little
-to photograph. They were drawn for Photon Finish as a pale sheet with soft reflections.
+to photograph. They were drawn for PhotonFinish as a pale sheet with soft reflections.

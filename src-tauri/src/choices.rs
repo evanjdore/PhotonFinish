@@ -11,7 +11,7 @@ use crate::art::dither::Shading;
 use crate::job::raster::{self, Sweep, DOT_MM};
 
 /// How the picture should look. Which fields matter depends on the style; the rest are
-/// ignored. Every default leaves the picture as Photon Finish would draw it unasked.
+/// ignored. Every default leaves the picture as PhotonFinish would draw it unasked.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Appearance {
@@ -68,7 +68,7 @@ impl Appearance {
     }
 }
 
-/// How the engraver is driven. `None` means "use what Photon Finish recommends".
+/// How the engraver is driven. `None` means "use what PhotonFinish recommends".
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Advanced {
@@ -184,7 +184,7 @@ pub struct Limits {
     pub widest_mm: f64,
 }
 
-/// The narrowest engraving Photon Finish will make, mm.
+/// The narrowest engraving PhotonFinish will make, mm.
 const SMALLEST_MM: f64 = 10.0;
 
 impl Limits {
