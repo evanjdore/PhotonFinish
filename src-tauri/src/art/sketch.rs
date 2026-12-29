@@ -19,7 +19,13 @@ const SHORT_SIDE: f64 = 512.0;
 /// A copy of a picture in colour at the size the network works at, with see-through
 /// areas shown as white paper. Both sides are multiples of 4, as the network needs.
 pub fn colours(image: &DynamicImage) -> RgbImage {
-    let scale = SHORT_SIDE / image.width().min(image.height()).max(1) as f64;
+    colours_at(image, SHORT_SIDE)
+}
+
+/// As [`colours`], at a chosen length for the shorter side. Shown a smaller picture the
+/// network draws fewer, bolder lines; shown a larger one it draws more, finer ones.
+pub fn colours_at(image: &DynamicImage, short_side: f64) -> RgbImage {
+    let scale = short_side / image.width().min(image.height()).max(1) as f64;
     let side = |length: u32| (((length as f64 * scale / 4.0).round() as u32) * 4).max(8);
     let small = image
         .resize_exact(side(image.width()), side(image.height()), image::imageops::FilterType::CatmullRom)

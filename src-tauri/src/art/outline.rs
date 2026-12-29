@@ -79,6 +79,11 @@ fn length(stroke: &[[f64; 2]]) -> f64 {
 /// Find the lines in a picture whose pixels are each [`TRACE_MM`] across. `detail`
 /// runs from -3 (only the strongest lines) to 3 (faint ones too); 0 is normal.
 pub fn trace(picture: &Picture, detail: f32) -> Drawing {
+    trace_keeping(picture, detail, SHORTEST_LINE_MM)
+}
+
+/// As [`trace`], leaving out lines shorter than `shortest_mm` as specks.
+pub fn trace_keeping(picture: &Picture, detail: f32, shortest_mm: f64) -> Drawing {
     let (width, height) = (picture.width as usize, picture.height as usize);
     let ink = edges(width, height, &picture.luma, CONTRAST * 0.7f32.powf(detail.clamp(-3.0, 3.0)));
     let mut drawing = Drawing {
@@ -126,7 +131,7 @@ pub fn trace(picture: &Picture, detail: f32) -> Drawing {
                 point[1] = (point[1] * TRACE_MM).clamp(0.0, drawing.height_mm);
             }
             stroke.dedup_by(|a, b| (a[0] - b[0]).hypot(a[1] - b[1]) < 0.02);
-            if stroke.len() >= 2 && length(&stroke) >= SHORTEST_LINE_MM {
+            if stroke.len() >= 2 && length(&stroke) >= shortest_mm {
                 drawing.strokes.push(stroke);
             }
         }

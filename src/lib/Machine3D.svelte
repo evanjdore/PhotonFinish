@@ -8,7 +8,10 @@
     across = null,
     back = null,
     laserOn = false,
+    outline = null,
   }: {
+    /** The edge of the engraving on the bed: its middle and its size, each 0 to 1. */
+    outline?: { across: number; back: number; width: number; depth: number } | null;
     /** How far across the bed the head is, 0 (left) to 1 (right); null if not known. */
     across?: number | null;
     /** How far back the head is, 0 (front) to 1 (back); null if not known. */
@@ -30,9 +33,9 @@
   let failed = $state(false);
   let loaded = $state(false);
   // Read by the drawing loop, which runs outside Svelte.
-  let target: { across: number | null; back: number | null; laserOn: boolean } = { across: null, back: null, laserOn: false };
+  let target: { across: number | null; back: number | null; laserOn: boolean; outline: typeof outline } = { across: null, back: null, laserOn: false, outline: null };
   $effect(() => {
-    target = { across, back, laserOn };
+    target = { across, back, laserOn, outline };
   });
 
   onMount(() => {
@@ -72,6 +75,24 @@
       );
       reach.position.set(WORK_X0 + WORK / 2, WORK_Y0 + WORK / 2, 0);
       machine.add(reach);
+
+      // The edge of the engraving, drawn on the bed as a unit square and sized to fit.
+      const edge = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-0.5, -0.5, 0),
+          new THREE.Vector3(0.5, -0.5, 0),
+          new THREE.Vector3(0.5, 0.5, 0),
+          new THREE.Vector3(-0.5, 0.5, 0),
+        ]),
+        new THREE.LineBasicMaterial({ color: 0xc2410c }),
+      );
+      const patch = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ color: 0xc2410c, transparent: true, opacity: 0.4 }),
+      );
+      edge.add(patch);
+      edge.visible = false;
+      machine.add(edge);
 
       // The glow where the beam lands.
       const spot = new THREE.Mesh(
@@ -155,6 +176,12 @@
         // The head slides along the beam; the beam carries it front to back.
         if (head) head.position.set(at.x, at.y, 0);
         if (gantry) gantry.position.set(0, at.y, 0);
+        const shape = target.outline;
+        edge.visible = !!shape;
+        if (shape) {
+          edge.position.set(WORK_X0 + shape.across * WORK, WORK_Y0 + shape.back * WORK, 0.5);
+          edge.scale.set(Math.max(shape.width * WORK, 1), Math.max(shape.depth * WORK, 1), 1);
+        }
         if (beam) beam.visible = target.laserOn;
         spot.visible = target.laserOn;
         // A slight flicker, as a burn has.

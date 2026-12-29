@@ -51,12 +51,114 @@ export interface Snapshot {
   laser_on: boolean;
 }
 
+/** How the picture should look. Which of these matter depends on the style. */
+export interface Appearance {
+  /** Lighter (below zero) or darker, -2 to 2. Photo and Sketch. */
+  darkness: number;
+  /** Flatter or punchier, -2 to 2. Photo. */
+  contrast: number;
+  /** How much counts as black, -2 to 2. Bold. */
+  cutoff: number;
+  /** Fewer or more lines, -3 to 3. Outline. */
+  lines: number;
+  /** Lines shorter than this are left out, mm. Outline. */
+  speckMm: number;
+  /** Less or more detail in the drawing, -2 to 2 in whole steps. Sketch. */
+  sketchDetail: number;
+  removeBackground: boolean;
+}
+
+export const usualAppearance: Appearance = {
+  darkness: 0,
+  contrast: 0,
+  cutoff: 0,
+  lines: 0,
+  speckMm: 2,
+  sketchDetail: 0,
+  removeBackground: false,
+};
+
+export type Sweep = "across" | "up-and-down";
+export type Shading = "floyd-steinberg" | "stucki" | "jarvis" | "atkinson" | "ordered" | "threshold";
+
+/** Engraver settings as used. */
+export interface Resolved {
+  speedMmMin: number;
+  powerPercent: number;
+  passes: number;
+  lineMm: number;
+  /** null: sized from the speed. */
+  runUpMm: number | null;
+  bothWays: boolean;
+  sweep: Sweep;
+  invert: boolean;
+  shading: Shading;
+}
+
+/** Engraver settings changed by hand. Anything left out is as recommended. */
+export type Advanced = { [Setting in keyof Resolved]?: Resolved[Setting] | null };
+
+export interface Job {
+  style: Style;
+  widthMm: number;
+  material: string;
+  module: Module;
+  appearance: Appearance;
+  advanced: Advanced;
+}
+
 export interface Prepared {
   preview: string;
   width_mm: number;
   height_mm: number;
   minutes: number;
   max_width_mm: number;
+  min_width_mm: number;
+  resolved: Resolved;
+  run_up_mm: number;
+  recommended_speed_mm_min: number;
+  recommended_power_percent: number;
+}
+
+export interface Sized {
+  width_mm: number;
+  height_mm: number;
+  /** Set when the size asked for did not fit and the nearest that does was used. */
+  corrected: "big" | "small" | null;
+}
+
+export interface PictureInfo {
+  aspect: number;
+  design: boolean;
+  lines_only: boolean;
+}
+
+/** The choices kept in a saved project. */
+export interface Choices {
+  style: Style;
+  widthMm: number;
+  material: string | null;
+  module: Module | null;
+  appearance: Appearance;
+}
+
+export interface Burned {
+  when: string;
+  minutes: number;
+  finished: boolean;
+}
+
+export interface Opened {
+  name: string;
+  note: string;
+  pictureName: string;
+  picture: PictureInfo;
+  choices: Choices;
+  advanced: Advanced;
+  /** Photon Finish would recommend different settings today than were saved. */
+  recommendationChanged: boolean;
+  background: string | null;
+  history: Burned[];
 }
 
 export type MachineEvent =
@@ -76,16 +178,28 @@ export const api = {
   startupPicture: () => invoke<string | null>("startup_picture"),
   canSketch: () => invoke<boolean>("can_sketch"),
   canRemoveBackground: () => invoke<boolean>("can_remove_background"),
-  loadPicture: (path: string) => invoke<{ aspect: number; design: boolean; lines_only: boolean }>("load_picture", { path }),
+  loadPicture: (path: string) => invoke<PictureInfo>("load_picture", { path }),
   loadBackground: (path: string) => invoke<string>("load_background", { path }),
-  prepare: (options: { style: Style; widthMm: number; material: string; module: Module; darkness: number; removeBackground: boolean }) =>
-    invoke<Prepared>("prepare", options),
+  forgetBackground: () => invoke<void>("forget_background"),
+  prepare: (job: Job) => invoke<Prepared>("prepare", { job }),
+  sizeFrom: (side: "width" | "height", typedMm: number, material: string, module: Module, advanced: Advanced) =>
+    invoke<Sized>("size_from", { side, typedMm, material, module, advanced }),
+  fits: () => invoke<void>("fits"),
+  /** A picture of how the engraving should come out with the settings in use. */
+  finishedLook: () => invoke<string>("finished_look"),
+  /** Send the head to a corner, edge or the middle of the picture: each of -1, 0 or 1. */
+  showPoint: (across: number, up: number) => invoke<{ centre_x: number; centre_y: number }>("show_point", { across, up }),
+  saveProject: (path: string, saving: { name: string; note: string; choices: Choices; advanced: Advanced | null }) =>
+    invoke<void>("save_project", { path, saving }),
+  openProject: (path: string) => invoke<Opened>("open_project", { path }),
+  recordBurn: (minutes: number, finished: boolean) => invoke<void>("record_burn", { minutes, finished }),
   jog: (dx: number, dy: number) => invoke<void>("jog", { dx, dy }),
   jogCancel: () => invoke<void>("jog_cancel"),
   home: () => invoke<void>("home"),
   moveTo: (x: number, y: number) => invoke<void>("move_to", { x, y }),
   unlock: () => invoke<void>("unlock"),
-  showOutline: () => invoke<void>("show_outline"),
+  /** Trace the edge of the engraving. The faint dot needs goggles confirmed. */
+  showOutline: (faintDot = false, gogglesOn = false) => invoke<void>("show_outline", { faintDot, gogglesOn }),
   startBurn: () => invoke<void>("start_burn"),
   returnToStart: () => invoke<void>("return_to_start"),
   pause: () => invoke<void>("pause"),

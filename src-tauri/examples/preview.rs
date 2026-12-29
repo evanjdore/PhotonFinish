@@ -27,10 +27,7 @@ fn main() {
         let drawing = art::outline::trace(&coarse, 0.0);
         let program = photon_finish_lib::job::vector::engrave(
             &drawing,
-            raster::Settings {
-                speed_mm_min: wood.speed(Module::FiveWatt),
-                power: wood.power(Module::FiveWatt),
-            },
+            raster::Settings::recommended(wood.speed(Module::FiveWatt), wood.power(Module::FiveWatt)),
         );
         let path = format!("{output}/outline.png");
         std::fs::write(&path, drawing.to_bitmap(DOT_MM).to_png(1400)).expect("could not write the preview");
@@ -43,13 +40,10 @@ fn main() {
         );
     }
     for (name, style) in [("photo", Style::Photo), ("bold", Style::Bold)] {
-        let bitmap = art::dither::dots(&toned, style);
+        let bitmap = art::dither::dots(&toned, style, Default::default());
         let program = raster::engrave(
             &bitmap,
-            raster::Settings {
-                speed_mm_min: wood.speed(Module::FiveWatt),
-                power: wood.power(Module::FiveWatt),
-            },
+            raster::Settings::recommended(wood.speed(Module::FiveWatt), wood.power(Module::FiveWatt)),
         );
         let path = format!("{output}/{name}.png");
         std::fs::write(&path, bitmap.to_png(1400)).expect("could not write the preview");

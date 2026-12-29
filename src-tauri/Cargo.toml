@@ -30,6 +30,7 @@ vtracer = "1.1.0"
 matrixmultiply = { version = "0.3", features = ["threading"] }
 resvg = "0.51.0"
 tract-onnx = "0.23.12"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

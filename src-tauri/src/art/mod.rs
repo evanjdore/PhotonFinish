@@ -5,6 +5,7 @@
 //! [`dither`] decides the dots. The exception is the Outline style, where [`outline`]
 //! finds lines for the laser to follow instead.
 
+pub mod burnt;
 pub mod cutout;
 pub mod design;
 pub mod dither;
@@ -12,10 +13,10 @@ pub mod outline;
 pub mod picture;
 pub mod sketch;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// How the picture should be drawn.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Style {
     /// Shading built from fine scattered dots. Best for photographs.

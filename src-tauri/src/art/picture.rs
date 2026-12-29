@@ -112,6 +112,17 @@ impl Picture {
             *v = v.powf(gamma);
         }
     }
+
+    /// Push tones away from middle grey (positive steps) or toward it (negative).
+    pub fn shift_contrast(&mut self, steps: f32) {
+        if steps == 0.0 {
+            return;
+        }
+        let gain = 1.3f32.powf(steps);
+        for v in &mut self.luma {
+            *v = (0.5 + (*v - 0.5) * gain).clamp(0.0, 1.0);
+        }
+    }
 }
 
 #[cfg(test)]

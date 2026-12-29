@@ -90,6 +90,7 @@ pub fn engrave(drawing: &Drawing, settings: Settings) -> Program {
         width_mm: drawing.width_mm,
         height_mm: drawing.height_mm,
         reach_x_mm: half_w,
+        reach_y_mm: half_h,
         seconds: burn_mm / settings.speed_mm_min * 60.0
             + travel_mm / RAPID_MM_MIN * 60.0
             + count as f64 * PER_LINE_SECS,
@@ -101,10 +102,7 @@ mod tests {
     use super::*;
     use crate::job::testing::replay;
 
-    const SETTINGS: Settings = Settings {
-        speed_mm_min: 2500.0,
-        power: 800.0,
-    };
+    const SETTINGS: Settings = Settings::recommended(2500.0, 800.0);
 
     fn drawing() -> Drawing {
         Drawing {
