@@ -182,8 +182,8 @@ Each stage ends with something that can be run and checked.
   version worth installing on the grandparents' laptop.
 - **Check the faint dot on scrap of the lightest material** (paper or pale
   card, then the palest wood). "Show a faint dot" traces the edge with the laser
-  on at 1 % (`job::FAINT_DOT_POWER`, S10) in M4 mode. Practice mode cannot show
-  whether 1 % marks anything, or whether it is bright enough to see. Confirm it
+  on at 1 % (`job::FAINT_DOT_POWER`, S10) in M4 mode. On the real engraver 3 %
+  was plainly visible and judged too bright; 1 % was chosen. Still to confirm: it
   leaves no mark at the 3000 mm/min tracing speed, and adjust the one constant
   if needed; it can never exceed 3 % (`job::FAINT_DOT_LIMIT`), which is enforced
   where the outline is built.

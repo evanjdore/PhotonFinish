@@ -32,22 +32,22 @@
       <h1>Install</h1>
       <p class="lead">How to get Photon Finish onto a Mac or a Windows 10 (or newer) computer.</p>
 
-<div class="warn"><strong>No download yet.</strong> The first version of Photon Finish has not been published. The steps below apply once it is. Until then, the only way to run it is to build it yourself; see the README in the project.</div>
 <h2>Download it</h2>
-<p>Once a version is published, it will be on the project's <a href="https://github.com/evanjdore/photon-finish/releases">Releases page</a>. Open the newest release and download one file:</p>
+<p>Open the project's <a href="https://github.com/evanjdore/photon-finish/releases">Releases page</a>, open the newest release, and look under <strong>Assets</strong>. Download one file:</p>
 <ul>
   <li><strong>Mac:</strong> the file ending in <code>.dmg</code>. One file works on both newer (Apple silicon) and older (Intel) Macs.</li>
-  <li><strong>Windows 10 or newer:</strong> the file ending in <code>-setup.exe</code>.</li>
+  <li><strong>Windows 10 or 11:</strong> the file ending in <code>-setup.exe</code>.</li>
 </ul>
 <p>The project is private at the moment, so that page only opens for people who have been given access to it.</p>
 
 <h2>On a Mac</h2>
 <ol>
-  <li>Open the <code>.dmg</code> file you downloaded.</li>
-  <li>Drag <strong>Photon Finish</strong> onto the <strong>Applications</strong> folder.</li>
-  <li>Open Photon Finish from Applications.</li>
+  <li>Open the <code>.dmg</code> file you downloaded. A small window appears.</li>
+  <li>In that window, drag <strong>Photon Finish</strong> onto the <strong>Applications</strong> folder.</li>
+  <li>Open <strong>Applications</strong> (in Finder, or through Launchpad) and open Photon Finish. Its icon stays in Applications from now on.</li>
+  <li>To keep it handy, right-click its icon in the Dock while it is open and choose <strong>Options</strong>, then <strong>Keep in Dock</strong>.</li>
 </ol>
-<h3>If the Mac will not open it</h3>
+<h3>The first time: if the Mac will not open it</h3>
 <p>Photon Finish is not signed with Apple, so the first time you open it the Mac will warn you that it cannot check the app. This is expected. Do this once:</p>
 <ol>
   <li>Try to open Photon Finish, and close the warning.</li>
@@ -58,15 +58,17 @@
 <p>If the Mac says the app "is damaged and can't be opened", it is usually the same block and not real damage. Someone comfortable with the Terminal app can clear it with this line:</p>
 <pre><code>xattr -cr "/Applications/Photon Finish.app"</code></pre>
 
-<h2>On Windows</h2>
+<h2>On Windows 10 or 11</h2>
 <ol>
-  <li>Open the <code>-setup.exe</code> file you downloaded and follow its steps.</li>
-  <li>Open Photon Finish from the Start menu.</li>
+  <li>Open the <code>-setup.exe</code> file you downloaded.</li>
+  <li>If a blue box says "Windows protected your PC", press <strong>More info</strong>, then <strong>Run anyway</strong>. The installer is not signed, which is why Windows asks.</li>
+  <li>Press <strong>Next</strong>, then <strong>Install</strong>, then <strong>Finish</strong>. It does not ask for an administrator password.</li>
+  <li>Open Photon Finish from the new <strong>icon on the desktop</strong>. It is also in the Start menu.</li>
 </ol>
-<h3>If Windows blocks it</h3>
-<p>The installer is not signed, so Windows may show a blue box that says "Windows protected your PC". Press <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+<p>If the installer says it needs to add "WebView2", let it. That is a small part of Windows that Photon Finish uses to draw its screens; most computers already have it, and adding it needs the internet once.</p>
+<p>To remove Photon Finish later, open Windows <strong>Settings</strong>, then <strong>Apps</strong>, find Photon Finish and choose <strong>Uninstall</strong>.</p>
 <h3>If Windows cannot see the engraver</h3>
-<p>Windows may need a small piece of software, called a driver, before it can talk to the engraver through the USB cable. Whether the Comgo Z1 needs one has not been checked yet. If Photon Finish keeps saying "Looking for the engraver…" with the engraver switched on and plugged in, look in the engraver's own manual or on Comgrow's website for a USB driver.</p>
+<p>Windows may need a small piece of software, called a driver, before it can talk to the engraver through the USB cable. Windows usually fetches it by itself a minute or so after the engraver is first plugged in. Whether the Comgo Z1 needs more than that has not been checked yet. If Photon Finish keeps saying "Engraver not connected" with the engraver switched on and plugged in, look in the engraver's own manual or on Comgrow's website for a USB driver.</p>
 
 <h2>Check it works, with no engraver</h2>
 <p>You do not need the engraver to try Photon Finish. Open it, choose a picture, and on the Place step press <strong>Practice without the engraver</strong>. See <a href="practice.html">Practice mode</a>.</p>

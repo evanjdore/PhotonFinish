@@ -6,7 +6,7 @@ A simple, friendly program for engraving pictures with a **Comgrow Comgo Z1** la
 
 Photon Finish is for people who want to engrave a photo or a logo without learning laser software. It asks one plain question at a time, shows you what the result will look like, and takes the laser's speed and power from the Comgo Z1 manual so there are no numbers to know. It runs on Mac and on Windows 10 or newer.
 
-> **Status: early.** Everything works from start to finish against the built-in practice engraver. **It has not yet been run on a real Comgo Z1.** Do not leave it unattended with a real machine until that has been done and this note is removed.
+> **Status: early.** Photon Finish has connected to, moved and engraved wood with one real Comgo Z1, from a Mac. The settings for the other materials have not been tried on a real piece, and the Windows version has not yet been run on a real Windows computer. Try a scrap piece first, and never leave the engraver running unattended.
 
 ![The Style step, showing a photo of a pigeon as four previews on wood: Photo, Sketch, Bold and Outline](docs/images/style.jpg)
 
@@ -17,9 +17,10 @@ Photon Finish is for people who want to engrave a photo or a logo without learni
 - **Photos and pictures** (JPG, PNG, BMP, GIF, WebP) in four styles: Photo, Sketch (a pencil drawing), Bold and Outline.
 - **Ready-made designs** saved as SVG files, such as logos and lettering, engraved exactly as drawn.
 - **Fine-tuning by eye**: lighter or darker, contrast, how many lines, and removing the background behind the main subject.
-- **Size typed in cm or inches**, always in the picture's own proportions.
+- **Size typed in cm or inches**, always in the picture's own proportions. With the background removed, the size is that of the subject alone.
+- **Finds the engraver by itself.** Plug it in and switch it on; there is no connection speed or port to choose.
 - **Ten materials**, from wood and leather to glass and stainless steel, for the 5 watt and 10 watt lasers.
-- **A 3D view of the engraver** that shows where the picture will go, and traces its edge with the laser off before you start.
+- **A 3D view of the engraver** that shows where the picture will go, and traces its edge before you start, with the laser off or as a faint dot.
 - **A preview of the finished look** worked out from the settings in use.
 - **Saved projects** (`.photon` files) that keep a picture and all its choices for next time.
 - **Practice mode**, to try everything with no engraver plugged in.
@@ -31,19 +32,23 @@ The guide walks through a whole engraving with a screenshot of every step. It li
 
 ## Installing
 
-**No release has been published yet.** These steps apply once the first one is.
+Download one file from the [Releases page](https://github.com/evanjdore/photon-finish/releases) (open the newest release and look under **Assets**). The project is private for now, so the page only opens for people who have been given access.
 
-1. Go to the [Releases page](https://github.com/evanjdore/photon-finish/releases) and open the newest release.
-2. Download the file for your computer:
-   - **Mac:** the `.dmg` file (one file for both Apple silicon and Intel Macs). Open it and drag Photon Finish to Applications.
-   - **Windows 10 or newer:** the `-setup.exe` file. Open it and follow its steps.
+### Mac
 
-The installers are not signed, so both systems warn you the first time:
+1. Download the file ending in `.dmg`. One file works on both Apple silicon and Intel Macs.
+2. Open it, and drag **Photon Finish** onto the **Applications** folder in the window that appears.
+3. Open **Applications** (or Launchpad) and open Photon Finish. Its icon stays there from now on.
+4. The first time only, the Mac says it cannot check the app. Close that warning, open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
 
-- **Mac:** try to open Photon Finish, close the warning, then go to System Settings → Privacy & Security and press **Open Anyway**. (On older macOS: Control-click the app, choose Open, then Open.)
-- **Windows:** on the blue "Windows protected your PC" box, press **More info**, then **Run anyway**.
+### Windows 10 or 11
 
-On Windows the engraver may also need a USB driver before the computer can see it. This has not been checked yet.
+1. Download the file ending in `-setup.exe`.
+2. Open it. If a blue "Windows protected your PC" box appears, press **More info**, then **Run anyway**.
+3. Press **Next**, **Install**, then **Finish**. No administrator password is needed.
+4. Open Photon Finish from the new **icon on the desktop**, or from the Start menu.
+
+The installers are not signed, which is why both systems warn you the first time. On Windows the engraver may also need a USB driver before the computer can see it; Windows usually fetches it by itself. This has not been checked yet.
 
 The guide's [Install page](docs/install.html) has the full steps.
 
@@ -83,7 +88,7 @@ npm run tauri build            # make an installer
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Pushing a tag that starts with `v` builds the Mac `.dmg` and the Windows installer and attaches them to a draft release (see `.github/workflows/release.yml`).
+Pushing a tag that starts with `v` builds the Mac `.dmg` and the Windows installer and attaches them to a draft release (see `.github/workflows/release.yml`). Publish the draft on GitHub to make it the newest release. The Windows installer puts an icon on the desktop and in the Start menu (`src-tauri/windows/hooks.nsh`).
 
 | Folder | What it does |
 |---|---|
