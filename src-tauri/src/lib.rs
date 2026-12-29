@@ -42,8 +42,10 @@ struct App {
     design: Mutex<Option<std::sync::Arc<art::design::Design>>>,
     /// The picture in colour at the drawing network's size, for the Sketch style.
     colours: Mutex<Option<image::RgbImage>>,
-    /// The picture's background, when it has a plain one that can be taken away.
+    /// The loaded picture's background, once it has been found.
     cutout: Mutex<Option<art::cutout::Mask>>,
+    /// The subject-finding network, loaded the first time it is needed.
+    cutter: std::sync::OnceLock<Option<art::cutout::Network>>,
     /// The pencil drawing of the picture, once it has been made.
     sketch: Mutex<Option<Picture>>,
     /// The drawing network, loaded the first time it is needed.
@@ -131,8 +133,6 @@ struct PictureInfo {
     design: bool,
     /// A design that can only be engraved by following its lines.
     lines_only: bool,
-    /// A picture whose background is plain enough to take away.
-    plain_background: bool,
 }
 
 #[tauri::command(async)]
@@ -144,7 +144,6 @@ fn load_picture(state: State<App>, path: String) -> Reply<PictureInfo> {
             aspect: design.aspect(),
             design: true,
             lines_only: design.lines_only(),
-            plain_background: false,
         };
         *state.cutout.lock().unwrap() = None;
         *state.design.lock().unwrap() = Some(std::sync::Arc::new(design));
@@ -158,14 +157,12 @@ fn load_picture(state: State<App>, path: String) -> Reply<PictureInfo> {
     let image = art::picture::open(std::path::Path::new(&path))?;
     let picture = art::picture::from_image(&image);
     let colours = art::sketch::colours(&image);
-    let cutout = art::cutout::background(&colours);
     let info = PictureInfo {
         aspect: picture.aspect(),
         design: false,
         lines_only: false,
-        plain_background: cutout.is_some(),
     };
-    *state.cutout.lock().unwrap() = cutout;
+    *state.cutout.lock().unwrap() = None;
     *state.design.lock().unwrap() = None;
     *state.picture.lock().unwrap() = Some(picture);
     *state.colours.lock().unwrap() = Some(colours);
@@ -216,6 +213,38 @@ fn sketch_weights(app: &AppHandle) -> Option<std::path::PathBuf> {
 #[tauri::command]
 fn can_sketch(app: AppHandle) -> bool {
     sketch_weights(&app).is_some()
+}
+
+/// Where the subject-finding network is kept.
+fn cutout_weights(app: &AppHandle) -> Option<std::path::PathBuf> {
+    use tauri::Manager;
+    let path = app
+        .path()
+        .resolve("resources/u2net.onnx", tauri::path::BaseDirectory::Resource)
+        .ok()?;
+    path.is_file().then_some(path)
+}
+
+/// Whether this copy of Photon Finish can take the background out of a picture.
+#[tauri::command]
+fn can_remove_background(app: AppHandle) -> bool {
+    cutout_weights(&app).is_some()
+}
+
+/// The loaded picture with its background blank, the background found on first use.
+fn without_background(app: &AppHandle, state: &App, picture: &Picture) -> Reply<Picture> {
+    const UNAVAILABLE: &str = "Removing the background is not available in this copy of Photon Finish.";
+    let mut cutout = state.cutout.lock().unwrap();
+    if cutout.is_none() {
+        let network = state
+            .cutter
+            .get_or_init(|| art::cutout::Network::from_file(&cutout_weights(app)?).ok())
+            .as_ref()
+            .ok_or(UNAVAILABLE)?;
+        let colours = state.colours.lock().unwrap();
+        *cutout = Some(network.background(colours.as_ref().ok_or("Choose a picture first.")?)?);
+    }
+    Ok(picture.without(cutout.as_ref().expect("found just above")))
 }
 
 /// The pencil drawing of the loaded picture, made on first use and then kept.
@@ -272,14 +301,7 @@ fn prepare(
     };
     // The background goes to blank paper before anything else looks at the picture.
     let picture = match picture {
-        Some(picture) if remove_background => {
-            let cutout = state.cutout.lock().unwrap();
-            let mask = cutout.as_ref().ok_or(
-                "Photon Finish could not tell the background apart in this picture. \
-                 This works best when the background is plain, like a wall or a sheet of paper.",
-            )?;
-            Some(picture.without(mask))
-        }
+        Some(picture) if remove_background => Some(without_background(&app, &state, &picture)?),
         other => other,
     };
     let aspect = match (&design, &picture) {
@@ -507,6 +529,7 @@ pub fn run() {
             load_background,
             move_to,
             can_sketch,
+            can_remove_background,
             prepare,
             jog,
             jog_cancel,

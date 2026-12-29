@@ -1,12 +1,15 @@
-//! Telling the subject of a picture from a plain background behind it, so the
-//! background can be left unburned.
+//! Telling the subject of a picture from what is behind it, so the background can be
+//! left unburned.
 //!
-//! This looks at the colours along the top and sides of the picture, takes those to be
-//! the background, and clears everything of those colours that can be reached from the
-//! edge. It suits a subject in front of a wall, a sheet of paper or a clear sky. It
-//! cannot pick a person out of a busy room.
+//! The work is done by U²-Net, a neural network trained to find the main subject of a
+//! photograph (Qin et al., 2020; Apache-2.0). It looks at a small copy of the picture
+//! and answers, for every part of it, how sure it is that the part belongs to the
+//! subject. See `resources/README.md` for where the weights come from.
+
+use std::path::Path;
 
 use image::RgbImage;
+use tract_onnx::prelude::*;
 
 use super::picture::Picture;
 
@@ -18,110 +21,66 @@ pub struct Mask {
     pub away: Vec<f32>,
 }
 
-/// Kinds of background colour looked for along the edge.
-const KINDS: usize = 3;
-/// A kind seen on less of the edge than this is taken to be the subject poking out.
-const SMALLEST_SHARE: f32 = 0.10;
-/// How far a colour may be from a background colour and still count, out of 255.
-const NEAREST: f32 = 18.0;
-const FURTHEST: f32 = 34.0;
-/// A cut-out that clears less or more of the picture than this found nothing useful.
-/// How much of the top and sides must be background for it to count as plain.
-const PLAIN_EDGE: f32 = 0.93;
-const LEAST: f32 = 0.15;
-const MOST: f32 = 0.92;
+/// Side of the square picture the network is shown, pixels.
+const SIDE: usize = 320;
+/// How the network's training pictures were centred and scaled, per colour.
+const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
+const SPREAD: [f32; 3] = [0.229, 0.224, 0.225];
+/// A cut-out that keeps less of the picture than this has found no subject.
+const LEAST_SUBJECT: f32 = 0.01;
 
-/// Find the background of a picture, or `None` when there is no plain one to find.
-pub fn background(colours: &RgbImage) -> Option<Mask> {
-    let (width, height) = (colours.width() as usize, colours.height() as usize);
-    if width < 8 || height < 8 {
-        return None;
-    }
-    let sharp: Vec<[f32; 3]> = colours.pixels().map(|p| p.0.map(f32::from)).collect();
-    // Smoothed a little, so that grain and JPEG speckle do not break the background up.
-    let soft = smooth(width, height, &sharp);
+/// The subject-finding network, ready to run.
+pub struct Network {
+    model: std::sync::Arc<TypedRunnableModel>,
+}
 
-    // The top and sides. A subject usually stands on the bottom edge.
-    let band = (width.min(height) / 50).max(2);
-    let mut edge = Vec::new();
-    for y in 0..height {
-        for x in 0..width {
-            if y < band || x < band || x >= width - band {
-                edge.push(soft[y * width + x]);
-            }
-        }
-    }
-    let kinds = kinds_of(&edge);
-    if kinds.is_empty() {
-        return None;
+impl Network {
+    /// Load the network from its file. This takes a moment, so it is done once.
+    pub fn from_file(path: &Path) -> Result<Network, String> {
+        let model = tract_onnx::onnx()
+            .model_for_path(path)
+            .and_then(|model| model.with_input_fact(0, f32::fact([1, 3, SIDE, SIDE]).into()))
+            .and_then(|model| model.into_optimized())
+            .and_then(|model| model.into_runnable())
+            .map_err(|_| "The background remover's files are damaged.".to_string())?;
+        Ok(Network { model })
     }
 
-    let like_background = |colour: [f32; 3]| kinds.iter().any(|&(centre, reach)| distance(colour, centre) < reach);
-    // Spread in from the edges over everything that looks like background.
-    let mut away = vec![false; width * height];
-    let mut queue = std::collections::VecDeque::new();
-    let visit = |x: usize, y: usize, away: &mut Vec<bool>, queue: &mut std::collections::VecDeque<(usize, usize)>| {
-        let i = y * width + x;
-        if !away[i] && like_background(soft[i]) {
-            away[i] = true;
-            queue.push_back((x, y));
+    /// Find the background of a picture.
+    pub fn background(&self, colours: &RgbImage) -> Result<Mask, String> {
+        const NOTHING: &str =
+            "Photon Finish could not find a subject to keep in this picture, so the background was left in.";
+        let small = image::imageops::resize(colours, SIDE as u32, SIDE as u32, image::imageops::FilterType::Triangle);
+        let input: Tensor = tract_ndarray::Array4::from_shape_fn((1, 3, SIDE, SIDE), |(_, c, y, x)| {
+            (small.get_pixel(x as u32, y as u32).0[c] as f32 / 255.0 - MEAN[c]) / SPREAD[c]
+        })
+        .into();
+        let outputs = self.model.run(tvec!(input.into())).map_err(|_| NOTHING.to_string())?;
+        // The first answer is the network's final one; the rest are its working.
+        let subject: Vec<f32> = outputs
+            .first()
+            .and_then(|answer| answer.to_plain_array_view::<f32>().ok().map(|view| view.iter().copied().collect()))
+            .ok_or(NOTHING)?;
+        if subject.len() != SIDE * SIDE {
+            return Err(NOTHING.into());
         }
-    };
-    for x in 0..width {
-        visit(x, 0, &mut away, &mut queue);
-        visit(x, height - 1, &mut away, &mut queue);
-    }
-    for y in 0..height {
-        visit(0, y, &mut away, &mut queue);
-        visit(width - 1, y, &mut away, &mut queue);
-    }
-    while let Some((x, y)) = queue.pop_front() {
-        if x > 0 {
-            visit(x - 1, y, &mut away, &mut queue);
+        // Stretch the answer to run from 0 to 1, as the network's authors do.
+        let low = subject.iter().copied().fold(f32::INFINITY, f32::min);
+        let high = subject.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        if (high - low).is_nan() || high - low <= 1e-3 {
+            return Err(NOTHING.into());
         }
-        if x + 1 < width {
-            visit(x + 1, y, &mut away, &mut queue);
+        let away: Vec<f32> = subject.iter().map(|v| 1.0 - (v - low) / (high - low)).collect();
+        let kept = away.iter().filter(|&&a| a < 0.5).count() as f32 / away.len() as f32;
+        if kept < LEAST_SUBJECT {
+            return Err(NOTHING.into());
         }
-        if y > 0 {
-            visit(x, y - 1, &mut away, &mut queue);
-        }
-        if y + 1 < height {
-            visit(x, y + 1, &mut away, &mut queue);
-        }
+        Ok(Mask {
+            width: SIDE as u32,
+            height: SIDE as u32,
+            away,
+        })
     }
-
-    let share = away.iter().filter(|&&a| a).count() as f32 / away.len() as f32;
-    if !(LEAST..=MOST).contains(&share) {
-        return None;
-    }
-    // A plain background fills the top and sides. If much of the edge was left behind,
-    // the picture is busy all over and a cut-out would only take bites out of it.
-    let (mut along, mut cleared) = (0.0f32, 0.0f32);
-    for y in 0..height {
-        for x in 0..width {
-            if y < band || x < band || x >= width - band {
-                along += 1.0;
-                if away[y * width + x] {
-                    cleared += 1.0;
-                }
-            }
-        }
-    }
-    if cleared < PLAIN_EDGE * along {
-        return None;
-    }
-
-    // Tidy stray specks, then soften the boundary so it does not look cut with scissors.
-    let mut amount: Vec<f32> = away.iter().map(|&a| if a { 1.0 } else { 0.0 }).collect();
-    for _ in 0..2 {
-        amount = average(width, height, &amount).into_iter().map(|v| if v > 0.5 { 1.0 } else { 0.0 }).collect();
-    }
-    let amount = average(width, height, &amount);
-    Some(Mask {
-        width: width as u32,
-        height: height as u32,
-        away: amount,
-    })
 }
 
 impl Picture {
@@ -144,134 +103,36 @@ impl Picture {
     }
 }
 
-fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
-
-/// The few colours that make up most of the edge, each with how far from it still counts.
-fn kinds_of(edge: &[[f32; 3]]) -> Vec<([f32; 3], f32)> {
-    let brightness = |c: &[f32; 3]| c[0] + c[1] + c[2];
-    let mut ordered: Vec<[f32; 3]> = edge.to_vec();
-    ordered.sort_by(|a, b| brightness(a).total_cmp(&brightness(b)));
-    // Start from a dark, a middling and a light edge colour.
-    let mut centres: Vec<[f32; 3]> =
-        (0..KINDS).map(|k| ordered[(ordered.len() - 1) * (2 * k + 1) / (2 * KINDS)]).collect();
-    let mut owner = vec![0usize; edge.len()];
-    for _ in 0..8 {
-        for (i, colour) in edge.iter().enumerate() {
-            owner[i] = (0..KINDS)
-                .min_by(|&a, &b| distance(*colour, centres[a]).total_cmp(&distance(*colour, centres[b])))
-                .unwrap_or(0);
-        }
-        for (k, centre) in centres.iter_mut().enumerate() {
-            let mut sum = [0.0f32; 3];
-            let mut count = 0.0f32;
-            for (colour, _) in edge.iter().zip(&owner).filter(|(_, o)| **o == k) {
-                for c in 0..3 {
-                    sum[c] += colour[c];
-                }
-                count += 1.0;
-            }
-            if count > 0.0 {
-                *centre = sum.map(|s| s / count);
-            }
-        }
-    }
-    (0..KINDS)
-        .filter_map(|k| {
-            let own: Vec<f32> =
-                edge.iter().zip(&owner).filter(|(_, o)| **o == k).map(|(colour, _)| distance(*colour, centres[k])).collect();
-            if (own.len() as f32) < SMALLEST_SHARE * edge.len() as f32 {
-                return None;
-            }
-            let spread = (own.iter().map(|d| d * d).sum::<f32>() / own.len() as f32).sqrt();
-            Some((centres[k], (2.5 * spread).clamp(NEAREST, FURTHEST)))
-        })
-        .collect()
-}
-
-/// Each pixel averaged with its eight neighbours.
-fn smooth(width: usize, height: usize, pixels: &[[f32; 3]]) -> Vec<[f32; 3]> {
-    let mut out = vec![[0.0f32; 3]; pixels.len()];
-    for c in 0..3 {
-        let plane: Vec<f32> = pixels.iter().map(|p| p[c]).collect();
-        for (o, v) in out.iter_mut().zip(average(width, height, &plane)) {
-            o[c] = v;
-        }
-    }
-    out
-}
-
-fn average(width: usize, height: usize, values: &[f32]) -> Vec<f32> {
-    let mut out = vec![0.0f32; values.len()];
-    for y in 0..height {
-        for x in 0..width {
-            let mut sum = 0.0;
-            let mut count = 0.0;
-            for ny in y.saturating_sub(1)..=(y + 1).min(height - 1) {
-                for nx in x.saturating_sub(1)..=(x + 1).min(width - 1) {
-                    sum += values[ny * width + nx];
-                    count += 1.0;
-                }
-            }
-            out[y * width + x] = sum / count;
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// A dark red disc on a pale wall that is a little brighter on one side.
-    fn disc_on_wall(reaches_bottom: bool) -> RgbImage {
-        RgbImage::from_fn(120, 100, |x, y| {
-            let (dx, dy) = (x as f32 - 60.0, y as f32 - 50.0);
-            let inside = dx * dx + dy * dy < 30.0 * 30.0 || (reaches_bottom && dx.abs() < 25.0 && y > 50);
-            if inside {
+    #[test]
+    fn a_missing_or_damaged_network_is_refused_politely() {
+        let nowhere = std::env::temp_dir().join("photon-finish-no-such-network.onnx");
+        assert!(Network::from_file(&nowhere).is_err());
+    }
+
+    /// Runs only where the weights have been fetched; they are too large to keep in git.
+    #[test]
+    fn a_dark_shape_on_a_pale_wall_is_kept_and_the_wall_cleared() {
+        let weights = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/u2net.onnx");
+        if !weights.is_file() {
+            return;
+        }
+        let network = Network::from_file(&weights).expect("the fetched weights load");
+        let picture = RgbImage::from_fn(240, 240, |x, y| {
+            let (dx, dy) = (x as f32 - 120.0, y as f32 - 120.0);
+            if dx * dx + dy * dy < 60.0 * 60.0 {
                 image::Rgb([150, 30, 30])
             } else {
-                let shade = 200 + (x / 4) as u8;
-                image::Rgb([shade, shade, shade - 10])
+                image::Rgb([225, 225, 215])
             }
-        })
-    }
-
-    fn at(mask: &Mask, x: u32, y: u32) -> f32 {
-        mask.away[(y * mask.width + x) as usize]
-    }
-
-    #[test]
-    fn a_plain_wall_is_cleared_and_the_subject_kept() {
-        let mask = background(&disc_on_wall(false)).expect("a plain background");
-        assert_eq!(at(&mask, 3, 3), 1.0);
-        assert_eq!(at(&mask, 115, 95), 1.0);
-        assert_eq!(at(&mask, 60, 50), 0.0);
-    }
-
-    #[test]
-    fn a_subject_standing_on_the_bottom_edge_is_kept() {
-        let mask = background(&disc_on_wall(true)).expect("a plain background");
-        assert_eq!(at(&mask, 60, 95), 0.0);
-        assert_eq!(at(&mask, 5, 95), 1.0);
-    }
-
-    #[test]
-    fn a_busy_picture_has_no_background_to_find() {
-        // Speckle of every colour, with nothing plain about it.
-        let mut seed = 7u32;
-        let busy = RgbImage::from_fn(96, 96, |_, _| {
-            let mut next = || {
-                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-                (seed >> 24) as u8
-            };
-            image::Rgb([next(), next(), next()])
         });
-        // Coarse blocks, so smoothing does not blend it to grey.
-        let busy = image::imageops::resize(&busy, 12, 12, image::imageops::FilterType::Nearest);
-        let busy = image::imageops::resize(&busy, 96, 96, image::imageops::FilterType::Nearest);
-        assert!(background(&busy).is_none());
+        let mask = network.background(&picture).expect("a clear subject");
+        let at = |x: usize, y: usize| mask.away[y * SIDE + x];
+        assert!(at(SIDE / 2, SIDE / 2) < 0.2, "centre {}", at(SIDE / 2, SIDE / 2));
+        assert!(at(8, 8) > 0.8, "corner {}", at(8, 8));
     }
 
     #[test]

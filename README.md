@@ -59,3 +59,7 @@ The Sketch style uses the line-drawing network from "Learning to generate line
 drawings that convey geometry and semantics" by Caroline Chan, Frédo Durand and
 Phillip Isola (CVPR 2022). See `src-tauri/resources/README.md` for where its weights
 come from. The Outline style uses [VTracer](https://github.com/visioncortex/vtracer).
+
+"Remove the background" uses [U²-Net](https://github.com/xuebinqin/U-2-Net) by Xuebin Qin
+and others (Apache-2.0). Its 176 MB weights are not in this repository: run
+`scripts/fetch-models.sh` once after cloning to download them.

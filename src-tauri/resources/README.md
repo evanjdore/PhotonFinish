@@ -15,3 +15,16 @@ The author has not answered a public question asking her to confirm the licence 
 the weights themselves (issue 25 on the GitHub repository). If that matters for how
 you share Photon Finish, delete `sketch.safetensors`: the app still builds and runs,
 and simply does not offer the Sketch style.
+
+`u2net.onnx` — the network that finds a picture's subject, for "Remove the background".
+
+- From: "U²-Net: Going Deeper with Nested U-Structure for Salient Object Detection",
+  Xuebin Qin and others, Pattern Recognition 2020.
+- Code and weights: <https://github.com/xuebinqin/U-2-Net> (Apache-2.0 licence).
+- This file is the ONNX conversion published with the rembg project:
+  <https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx>.
+  SHA-256: `8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491`.
+- At 176 MB it is too large to keep in the GitHub repository, so it is not checked in.
+  Run `scripts/fetch-models.sh` once after cloning to download it; the release build
+  does this itself. Without the file the app still builds and runs, and simply does not
+  offer to remove backgrounds.

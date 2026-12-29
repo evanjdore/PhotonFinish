@@ -75,7 +75,8 @@ export const api = {
   disconnect: () => invoke<void>("disconnect"),
   startupPicture: () => invoke<string | null>("startup_picture"),
   canSketch: () => invoke<boolean>("can_sketch"),
-  loadPicture: (path: string) => invoke<{ aspect: number; design: boolean; lines_only: boolean; plain_background: boolean }>("load_picture", { path }),
+  canRemoveBackground: () => invoke<boolean>("can_remove_background"),
+  loadPicture: (path: string) => invoke<{ aspect: number; design: boolean; lines_only: boolean }>("load_picture", { path }),
   loadBackground: (path: string) => invoke<string>("load_background", { path }),
   prepare: (options: { style: Style; widthMm: number; material: string; module: Module; darkness: number; removeBackground: boolean }) =>
     invoke<Prepared>("prepare", options),

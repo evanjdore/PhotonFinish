@@ -11,3 +11,6 @@ vite.config.ts.timestamp-*
 
 # Kept out of iCloud Drive: it offloads these files and builds then hang.
 /node_modules
+
+# Too large for GitHub; fetched by scripts/fetch-models.sh
+/src-tauri/resources/u2net.onnx

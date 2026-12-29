@@ -32,6 +32,9 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      # The background remover's network is too large to keep in the repository.
+      - run: bash scripts/fetch-models.sh
+        shell: bash
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

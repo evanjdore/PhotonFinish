@@ -23,7 +23,7 @@
   // The Lighter / Darker slider, from -10 to 10: twenty-one stops, one every 5 in 100.
   let darkness = $state(0);
   let removeBackground = $state(false);
-  let plainBackground = $state(false);
+  let canCutOut = $state(false);
   let widthMm = $state(100);
   let materials = $state<Material[]>([]);
   let materialId = $state("wood");
@@ -224,7 +224,6 @@
       else if (isDesign) style = "photo";
       isDesign = opened.design;
       linesOnly = opened.lines_only;
-      plainBackground = opened.plain_background;
       removeBackground = false;
       hasPicture = true;
       prepared = null;
@@ -239,7 +238,7 @@
   }
 
   function options(forStyle: Style = style) {
-    return { style: forStyle, widthMm, material: materialId, module: module ?? "5w", darkness: darkness / 5, removeBackground: removeBackground && plainBackground && !isDesign };
+    return { style: forStyle, widthMm, material: materialId, module: module ?? "5w", darkness: darkness / 5, removeBackground: removeBackground && canCutOut && !isDesign };
   }
 
   /** Every style side by side, so the choice is made by looking. */
@@ -401,6 +400,7 @@
       }
     });
     api.canSketch().then((yes) => (sketchAvailable = yes));
+    api.canRemoveBackground().then((yes) => (canCutOut = yes));
     api.startupPicture().then((path) => {
       if (path) usePicture(path);
     });
@@ -554,12 +554,12 @@
             <span>Darker</span>
           </label>
         {/if}
-        {#if !isDesign && plainBackground}
+        {#if !isDesign && canCutOut}
           <label class="tick">
             <input type="checkbox" bind:checked={removeBackground} onchange={refreshStylePreviews} />
             <span>
               Remove the background
-              <small>Engraves only the subject and leaves what is behind it blank.</small>
+              <small>Engraves only the main subject and leaves what is behind it blank.</small>
             </span>
           </label>
         {/if}
