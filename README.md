@@ -2,7 +2,7 @@
 
 # Photon Finish
 
-A simple, friendly program for engraving pictures with a **Comgrow Comgo Z1** laser engraver. Engravers that use the Grbl control language are likely to work, but have not been tested yet.
+A simple, friendly program for engraving pictures with a **Comgrow Comgo Z1** laser engraver. Engravers that use the Grbl control language are likely to work, but have not been tested yet (for example the Creality Falcon, Ortur Laser Master, Atomstack A5 and Sculpfun S9).
 
 My grandmother got this laser engraver last year, but the available programs were to complicated for her to use it. I made this program so that it makes the process simpler and with a nicer GUI.
 
@@ -31,6 +31,23 @@ Photon Finish is for people who want to engrave a photo or a logo without learni
 ## Other engravers
 
 Photon Finish was built for, and has only been tested on, the Comgrow Comgo Z1. It is **likely to work with other engravers that use the same control language, Grbl**, which most open-frame diode laser engravers do (anything that works with LaserGRBL is a candidate). **None of them has been tested.**
+
+Likely to work, but untested. These are about the same size as the Comgo Z1:
+
+| Maker | Models |
+|---|---|
+| Creality | CR-Laser Falcon 5W and 10W, Falcon2 |
+| Ortur | Laser Master 2, Laser Master 2 Pro, Laser Master 3 |
+| Atomstack | A5, A10, X7 and their Pro versions |
+| Sculpfun | S6, S9, S10, S30 |
+| Longer | Ray5 |
+| TwoTrees | TTS-55, TTS-10 |
+
+Use with care, because their working area is smaller than Photon Finish assumes: Ortur Aufero Laser 1 and 2, NEJE Master 2 and 2S, TwoTrees TT-5.5S and other 300 × 300 mm frames.
+
+Less certain: the xTool D1 and D1 Pro, which accept Grbl-style instructions but have quirks of their own.
+
+This list comes from which engravers are known to use Grbl, not from trying them, and makers sometimes change the electronics between versions of a model. A quick test: if an engraver works with LaserGRBL, it uses Grbl.
 
 If you try it on another engraver, keep in mind what it currently assumes:
 
