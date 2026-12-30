@@ -24,6 +24,8 @@ PhotonFinish is for people who want to engrave a photo or a logo without learnin
 - **Ten materials**, from wood and leather to glass and stainless steel, for the 5 watt and 10 watt lasers.
 - **Reads the working area from the engraver**, and lets you correct it if the engraver reports it wrongly.
 - **A 3D view of the engraver** that shows where the picture will go, and traces its edge before you start, with the laser off or as a faint dot.
+- **Lining up your piece**: say whether it is a rectangle, circle or oval and how big, and the previews show the picture on it, the 3D view shows it on the bed, and the laser head can trace its edge.
+- **A test card for each material**: a grid of squares at different powers and speeds, plus lettering, line and shading samples. Pick the square that came out best and it becomes that material's setting.
 - **A preview of the finished look** worked out from the settings in use.
 - **Saved projects** (`.photon` files) that keep a picture and all its choices for next time.
 - **Practice mode**, to try everything with no engraver plugged in.
