@@ -8,7 +8,7 @@ My grandmother got this laser engraver last year, but the available programs wer
 
 PhotonFinish is for people who want to engrave a photo or a logo without learning laser software. It asks one plain question at a time, shows you what the result will look like, and takes the laser's speed and power from the Comgo Z1 manual so there are no numbers to know. It runs on Mac and on Windows 10 or 11.
 
-> **Status: early.** PhotonFinish has connected to, moved and engraved wood with one real Comgo Z1, from a Mac. The settings for the other materials have not been tried on a real piece, and the Windows version has not yet been run on a real Windows computer. Try a scrap piece first, and never leave the engraver running unattended.
+> **Status: early.** PhotonFinish has connected to, moved and engraved wood with one real Comgo Z1, from a Mac. It also installs and runs on Windows. The settings for the other materials have not been tried on a real piece. Try a scrap piece first, and never leave the engraver running unattended.
 
 ![The Style step, showing a photo of a pigeon as four previews on wood: Photo, Sketch, Bold and Outline](docs/images/style.jpg)
 

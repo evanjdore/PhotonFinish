@@ -5,6 +5,7 @@
 //! file is the thin layer that lets the interface ask for those things.
 
 pub mod art;
+pub mod awake;
 pub mod choices;
 pub mod job;
 pub mod machine;
@@ -26,7 +27,7 @@ use materials::{Material, Module};
 use choices::{Advanced, Appearance, Limits, Resolved};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// The Comgo Z1's working area is 400 mm square (manual, "Parameters").
 const BED_MM: f64 = 400.0;
@@ -40,6 +41,8 @@ const JOG_SPEED: f64 = 3000.0;
 #[derive(Default)]
 struct App {
     link: Mutex<Option<Controller>>,
+    /// Held while an engraving runs, so the computer does not go to sleep partway.
+    awake: Mutex<Option<awake::Awake>>,
     picture: Mutex<Option<Picture>>,
     /// A ready-made design, when that is what was opened instead of a picture.
     design: Mutex<Option<std::sync::Arc<art::design::Design>>>,
@@ -207,7 +210,18 @@ fn connect(app: AppHandle, state: State<App>, port: Option<String>, practice: bo
     let mut link = state.link.lock().unwrap();
     // Close any old link first so the port is free.
     *link = None;
+    *state.awake.lock().unwrap() = None;
     *link = Some(Controller::start(wire, move |event| {
+        // The engraving is over, however it ended: the computer may sleep again.
+        if matches!(
+            event,
+            machine::Event::JobFinished { kind: JobKind::Burn }
+                | machine::Event::JobStopped { kind: JobKind::Burn }
+                | machine::Event::JobFailed { kind: JobKind::Burn, .. }
+                | machine::Event::Disconnected { .. }
+        ) {
+            *app.state::<App>().awake.lock().unwrap() = None;
+        }
         let _ = app.emit("machine", event);
     }));
     Ok(())
@@ -217,6 +231,7 @@ fn connect(app: AppHandle, state: State<App>, port: Option<String>, practice: bo
 fn disconnect(state: State<App>) {
     state.dot_off();
     *state.link.lock().unwrap() = None;
+    *state.awake.lock().unwrap() = None;
 }
 
 /// A picture named when the program was started, as happens when someone drops a file
@@ -914,6 +929,7 @@ fn start_burn(state: State<App>) -> Reply<()> {
         state.at_the_middle(&snapshot)?;
         check_placement(link, program, (snapshot.x, snapshot.y))?;
         *state.burn_start.lock().unwrap() = Some((snapshot.x, snapshot.y));
+        *state.awake.lock().unwrap() = Some(awake::Awake::hold());
         link.run(JobKind::Burn, lines);
         Ok(())
     })?
