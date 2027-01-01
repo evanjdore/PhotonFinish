@@ -12,6 +12,7 @@ pub mod dither;
 pub mod outline;
 pub mod picture;
 pub mod sketch;
+pub mod studio3;
 
 use serde::{Deserialize, Serialize};
 

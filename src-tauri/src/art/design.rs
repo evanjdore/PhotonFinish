@@ -1,4 +1,5 @@
-//! Ready-made designs: SVG files such as logos and lettering.
+//! Ready-made designs: SVG files such as logos and lettering, and Silhouette Studio
+//! files, which are turned into SVG as they are opened (see [`super::studio3`]).
 //!
 //! A photograph has to be interpreted before it can be engraved. A design does not: it
 //! already says exactly which shapes are wanted. So it is kept as shapes, drawn afresh
@@ -9,6 +10,7 @@
 
 use super::outline::{flatten, Drawing};
 use super::picture::Picture;
+use super::studio3;
 use resvg::tiny_skia::{self, PathSegment, Pixmap, Point, Transform};
 use resvg::usvg;
 use std::path::Path;
@@ -19,7 +21,8 @@ const FLATNESS: f64 = 0.03 / 400.0;
 /// Size of the small copy used to look at a design's tones when it is opened.
 const GLANCE: u32 = 256;
 
-const UNREADABLE: &str = "PhotonFinish could not open that design. It needs to be an SVG file.";
+const UNREADABLE: &str = "PhotonFinish could not open that design. It needs to be an SVG file or a Silhouette Studio file.";
+const NO_SHAPES: &str = "PhotonFinish could not find any shapes in that Silhouette Studio file.";
 const EMPTY: &str = "That design has nothing in it to engrave.";
 
 pub struct Design {
@@ -42,7 +45,7 @@ pub struct Design {
 /// Whether a file should be opened as a design rather than as a picture.
 pub fn is_design(path: &Path) -> bool {
     path.extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("svg") || e.eq_ignore_ascii_case("svgz"))
+        .is_some_and(|e| ["svg", "svgz", "studio3"].iter().any(|known| e.eq_ignore_ascii_case(known)))
 }
 
 pub fn open(path: &Path) -> Result<Design, String> {
@@ -51,6 +54,13 @@ pub fn open(path: &Path) -> Result<Design, String> {
 }
 
 pub fn read(data: &[u8]) -> Result<Design, String> {
+    let converted;
+    let data = if studio3::is_studio3(data) {
+        converted = studio3::to_svg(data).ok_or(NO_SHAPES)?;
+        converted.as_bytes()
+    } else {
+        data
+    };
     // Lettering that was left as text needs the computer's fonts to take shape.
     // Finding them all takes a moment, so it is done once.
     static FONTS: std::sync::OnceLock<usvg::FontdbResolver> = std::sync::OnceLock::new();

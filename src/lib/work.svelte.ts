@@ -88,7 +88,7 @@ class Work {
   pictureName = $state("");
   /** The picture's true height divided by its width. */
   aspect = $state(1);
-  /** A ready-made design (an SVG file) is engraved as drawn rather than interpreted. */
+  /** A ready-made design (an SVG or Silhouette Studio file) is engraved as drawn rather than interpreted. */
   isDesign = $state(false);
   /** A design of hairlines, which can only be followed, not filled in. */
   linesOnly = $state(false);
@@ -498,7 +498,7 @@ class Work {
   }
 
   async chooseDesign() {
-    const path = await open({ multiple: false, filters: [{ name: "Designs", extensions: ["svg"] }] });
+    const path = await open({ multiple: false, filters: [{ name: "Designs", extensions: ["svg", "studio3"] }] });
     if (typeof path === "string") await this.usePicture(path);
   }
 

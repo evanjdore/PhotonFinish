@@ -14,7 +14,7 @@
     </div>
     <div class="kind">
       <h3>A ready-made design</h3>
-      <p>A logo or lettering saved as an SVG file. It is engraved exactly as drawn.</p>
+      <p>A logo or lettering saved as an SVG or Silhouette Studio file. It is engraved exactly as drawn.</p>
       <button class="big primary" onclick={() => work.chooseDesign()} disabled={work.loading}>
         {work.loading ? "Opening…" : "Choose a design"}
       </button>

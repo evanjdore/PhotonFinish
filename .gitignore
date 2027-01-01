@@ -14,3 +14,6 @@ vite.config.ts.timestamp-*
 
 # Too large for GitHub; fetched by scripts/fetch-models.sh
 /src-tauri/resources/u2net.onnx
+
+# A sample Silhouette Studio file used by one test; not ours to publish.
+src-tauri/tests/test.studio3

@@ -17,7 +17,7 @@ PhotonFinish is for people who want to engrave a photo or a logo without learnin
 ## What it does
 
 - **Photos and pictures** (JPG, PNG, BMP, GIF, WebP) in four styles: Photo, Sketch (a pencil drawing), Bold and Outline.
-- **Ready-made designs** saved as SVG files, such as logos and lettering, engraved exactly as drawn.
+- **Ready-made designs** saved as SVG files, such as logos and lettering, engraved exactly as drawn. Silhouette Studio (`.studio3`) files open too, as outlines.
 - **Fine-tuning by eye**: lighter or darker, contrast, how many lines, and removing the background behind the main subject.
 - **Size typed in cm or inches**, always in the picture's own proportions. With the background removed, the size is that of the subject alone.
 - **Finds the engraver by itself.** Plug it in and switch it on; there is no connection speed or port to choose.
